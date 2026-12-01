@@ -1,3 +1,10 @@
+//
+//  SettingsViewModel.swift.swift
+//  Habitrue
+//
+//  Created by Project on 01/12/26.
+//
+
 import Foundation
 
 @MainActor

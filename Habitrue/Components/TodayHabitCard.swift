@@ -13,15 +13,25 @@ struct TodayHabitCard: View {
                     .frame(width: 58, height: 58)
                     .appGlassCircle(tint: habit.color, isInteractive: false)
 
-                VStack(alignment: .leading, spacing: 5) {
+                VStack(alignment: .leading, spacing: 6) {
                     Text(habit.title)
                         .font(.system(size: 19, weight: .bold))
                         .foregroundStyle(AppTheme.textPrimary)
                         .lineLimit(2)
 
-                    Text(habit.subtitleLocalized.isEmpty ? habit.frequency.label : habit.subtitleLocalized)
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(habit.color)
+                    HStack(spacing: 8) {
+                        Text(habit.subtitleLocalized.isEmpty ? habit.frequency.label : habit.subtitleLocalized)
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(habit.color)
+
+                        if habit.streak > 0 {
+                            streakBadge
+                        }
+                    }
+
+                    if let anchor = habit.locationAnchor {
+                        locationBadge(anchor)
+                    }
                 }
 
                 Spacer(minLength: 8)
@@ -65,12 +75,37 @@ struct TodayHabitCard: View {
         .padding(20)
         .appGlassCard()
     }
+
+    private var streakBadge: some View {
+        HStack(spacing: 3) {
+            Image(systemName: "flame.fill")
+            Text(habit.streak == 1 ? "1 day" : "\(habit.streak) days")
+        }
+        .font(.system(size: 12, weight: .bold))
+        .foregroundStyle(.orange)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 3)
+        .background(Color.orange.opacity(0.15), in: Capsule())
+    }
+
+    private func locationBadge(_ anchor: LocationAnchor) -> some View {
+        HStack(spacing: 4) {
+            Image(systemName: "mappin.circle.fill")
+            Text(anchor.name).lineLimit(1)
+        }
+        .font(.system(size: 12, weight: .semibold))
+        .foregroundStyle(AppTheme.textSecondary)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 3)
+        .background(AppTheme.fieldBackground, in: Capsule())
+    }
 }
 
 #Preview {
     TodayHabitCard(
-        habit: Habit(title: "Morning focus routine", subtitleLocalized: "Daily", emoji: "⛩️",
-                     prompt: "Complete one small action today to keep your streak alive."),
+        habit: Habit(title: "Work out", subtitleLocalized: "Daily", emoji: "🏋️",
+                     prompt: "Show up and get one set done.", streak: 5,
+                     locationAnchor: LocationAnchor(name: "Gym", latitude: 0, longitude: 0)),
         onMarkDone: {}, onDelete: {}
     )
     .padding()

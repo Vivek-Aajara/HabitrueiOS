@@ -7,7 +7,7 @@ struct HelpCenterView: View {
         ("How do location-based reminders work?", "Habitue anchors a habit to a place. When you arrive, it surfaces at the top of your feed and can send a notification."),
         ("Why isn't my location habit triggering?", "Check that location permission is set to \"Always\" in iOS Settings and that background app refresh is enabled for Habitue."),
         ("Can I edit a habit's location later?", "Yes — open the habit and update its location anchor from the edit screen."),
-        ("Is my data private?", "All habit and location data stays on your device. Nothing is uploaded to a server.")
+        ("Is my data private?", "Your habits and progress sync to your private Habitrue account so they follow you to a new phone. Saved places stay on your device and are never uploaded.")
     ]
 
     var body: some View {

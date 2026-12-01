@@ -11,48 +11,23 @@ final class HabitRepository {
     func fetchAll() -> [Habit] {
         let request: NSFetchRequest<HabitEntity> = HabitEntity.fetchRequest()
         request.sortDescriptors = [NSSortDescriptor(keyPath: \HabitEntity.createdAt, ascending: true)]
-        let entities = (try? context.fetch(request)) ?? []
-        return entities.map { entity in
-            var habit = entity.toHabit()
-            let checkIns = (entity.checkIns as? Set<CheckInEntity>) ?? []
-            habit.streak = StreakCalculator.currentStreak(checkIns: Array(checkIns))
-            habit.isDone = checkIns.contains { cal.isDateInToday($0.date ?? .distantPast) }
-            return habit
-        }
+        return (try? context.fetch(request))?.map { $0.toHabit() } ?? []
     }
-    /// true/false for each day of the current week (Sun...Sat), true if ANY habit was checked in that day.
-        func weekCompletion() -> [Bool] {
-            let request: NSFetchRequest<CheckInEntity> = CheckInEntity.fetchRequest()
-            let checkIns = (try? context.fetch(request)) ?? []
-            return StreakCalculator.weekCompletion(checkIns: checkIns)
-        }
-    
+
     func save(_ habit: Habit) {
         let entity = existing(id: habit.id) ?? HabitEntity(context: context)
         entity.update(from: habit)
+        entity.locationAnchor = habit.locationAnchor.map { anchorEntity(for: $0) }
         saveContext()
-    }
-
-    /// Toggle today's check-in — creates or removes today's CheckInEntity, doesn't just flip a bool.
-    func toggleCheckIn(for habit: Habit) {
-        guard let entity = existing(id: habit.id) else { return }
-        if let todays = todayCheckIn(for: entity) {
-            context.delete(todays)
-        } else {
-            CheckInEntity.create(for: entity, on: .now, in: context)
-        }
-        saveContext()
+        SyncService.shared.pushHabit(entity)
     }
 
     func delete(_ habit: Habit) {
         guard let entity = existing(id: habit.id) else { return }
+        let id = habit.id
         context.delete(entity)
         saveContext()
-    }
-
-    private func todayCheckIn(for entity: HabitEntity) -> CheckInEntity? {
-        let checkIns = (entity.checkIns as? Set<CheckInEntity>) ?? []
-        return checkIns.first { cal.isDateInToday($0.date ?? .distantPast) }
+        SyncService.shared.pushHabitDeletion(id: id)
     }
 
     private func existing(id: UUID) -> HabitEntity? {
@@ -62,10 +37,17 @@ final class HabitRepository {
         return try? context.fetch(request).first
     }
 
+    private func anchorEntity(for anchor: LocationAnchor) -> LocationAnchorEntity {
+        let request: NSFetchRequest<LocationAnchorEntity> = LocationAnchorEntity.fetchRequest()
+        request.predicate = NSPredicate(format: "id == %@", anchor.id as CVarArg)
+        request.fetchLimit = 1
+        let entity = (try? context.fetch(request).first) ?? LocationAnchorEntity(context: context)
+        entity.update(from: anchor)
+        return entity
+    }
+
     private func saveContext() {
         guard context.hasChanges else { return }
         try? context.save()
     }
-
-    private var cal: Calendar { Calendar.current }
 }

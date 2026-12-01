@@ -21,4 +21,12 @@ final class UserProfileStore: ObservableObject {
         let full = "\(firstName) \(lastName)".trimmingCharacters(in: .whitespaces)
         return full.isEmpty ? "Guest" : full
     }
+    
+    func reset() {
+        firstName = ""
+        lastName = ""
+        email = ""
+        avatarEmoji = "🧑🏽"
+    }
+    
 }

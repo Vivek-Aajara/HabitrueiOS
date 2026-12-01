@@ -15,6 +15,12 @@ final class AuthViewModel: ObservableObject {
 
     @Published var isLoading = false
     @Published var errorMessage: String?
+    @Published var infoMessage: String?
+
+    // Computed, not stored, so previews that never touch Firebase don't crash.
+    private var auth: AuthService { AuthService.shared }
+    private var sync: SyncService { SyncService.shared }
+    private var profile: UserProfileStore { UserProfileStore.shared }
 
     var isLoginValid: Bool {
         loginEmail.contains("@") && loginPassword.count >= 6
@@ -31,29 +37,73 @@ final class AuthViewModel: ObservableObject {
             return
         }
         errorMessage = nil
+        infoMessage = nil
         isLoading = true
+        let email = loginEmail.trimmingCharacters(in: .whitespacesAndNewlines)
 
         Task {
-            try? await Task.sleep(nanoseconds: 700_000_000)
-            isLoading = false
-            onSuccess()
+            defer { isLoading = false }
+            do {
+                try await auth.signIn(email: email, password: loginPassword)
+                if let uid = auth.uid {
+                    await sync.startSession(uid: uid)
+                }
+                profile.email = auth.email ?? email
+                loginPassword = ""
+                onSuccess()
+            } catch {
+                errorMessage = AuthService.message(for: error)
+            }
         }
     }
 
     func register(onSuccess: @escaping () -> Void) {
-            guard isSignUpValid else {
-                errorMessage = "Fill every field with a valid email and 6+ char password."
-                return
-            }
-            errorMessage = nil
-            isLoading = true
-            Task {
-                try? await Task.sleep(nanoseconds: 700_000_000)
-                UserProfileStore.shared.firstName = firstName
-                UserProfileStore.shared.lastName = lastName
-                UserProfileStore.shared.email = signUpEmail
-                isLoading = false
+        guard isSignUpValid else {
+            errorMessage = "Fill every field with a valid email and 6+ char password."
+            return
+        }
+        errorMessage = nil
+        infoMessage = nil
+        isLoading = true
+        let email = signUpEmail.trimmingCharacters(in: .whitespacesAndNewlines)
+        let first = firstName.trimmingCharacters(in: .whitespacesAndNewlines)
+        let last = lastName.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        Task {
+            defer { isLoading = false }
+            do {
+                try await auth.signUp(email: email, password: signUpPassword)
+                guard let uid = auth.uid else { return }
+                await sync.startSession(uid: uid)
+
+                profile.firstName = first
+                profile.lastName = last
+                profile.email = email
+                sync.pushProfile(profile)
+
+                signUpPassword = ""
                 onSuccess()
+            } catch {
+                errorMessage = AuthService.message(for: error)
             }
         }
+    }
+
+    func sendPasswordReset() {
+        let email = loginEmail.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard email.contains("@") else {
+            infoMessage = nil
+            errorMessage = "Enter your email above first."
+            return
+        }
+        errorMessage = nil
+        Task {
+            do {
+                try await auth.sendPasswordReset(email: email)
+                infoMessage = "If an account exists for \(email), a reset link is on its way."
+            } catch {
+                errorMessage = AuthService.message(for: error)
+            }
+        }
+    }
 }

@@ -5,6 +5,11 @@
         <attribute name="id" optional="YES" attributeType="UUID" usesScalarValueType="NO"/>
         <relationship name="habit" optional="YES" maxCount="1" deletionRule="Nullify" destinationEntity="HabitEntity" inverseName="checkIns" inverseEntity="HabitEntity"/>
     </entity>
+    <entity name="DayProgressEntity" representedClassName="DayProgressEntity" syncable="YES" codeGenerationType="class">
+        <attribute name="completedCount" optional="YES" attributeType="Integer 16" defaultValueString="0"/>
+        <attribute name="day" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
+        <attribute name="totalCount" optional="YES" attributeType="Integer 16" defaultValueString="0"/>
+    </entity>
     <entity name="HabitEntity" representedClassName="HabitEntity" syncable="YES" codeGenerationType="class">
         <attribute name="colorHex" optional="YES" attributeType="String"/>
         <attribute name="createdAt" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
@@ -12,10 +17,22 @@
         <attribute name="frequencyRaw" optional="YES" attributeType="String"/>
         <attribute name="id" optional="YES" attributeType="UUID" usesScalarValueType="NO"/>
         <attribute name="isDone" optional="YES" attributeType="Boolean" usesScalarValueType="YES"/>
+        <attribute name="lastCompletedDate" optional="YES" attributeType="Date"/>
         <attribute name="prompt" optional="YES" attributeType="String"/>
+        <attribute name="streak" attributeType="Integer 16" defaultValueString="0"/>
         <attribute name="subtitleLocalized" optional="YES" attributeType="String"/>
         <attribute name="timesPerWeekValue" optional="YES" attributeType="Integer 16" defaultValueString="0" usesScalarValueType="YES"/>
         <attribute name="title" optional="YES" attributeType="String"/>
+        <attribute name="updatedAt" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
         <relationship name="checkIns" optional="YES" toMany="YES" deletionRule="Cascade" destinationEntity="CheckInEntity" inverseName="habit" inverseEntity="CheckInEntity"/>
+        <relationship name="locationAnchor" optional="YES" maxCount="1" deletionRule="Nullify" destinationEntity="LocationAnchorEntity" inverseName="habits" inverseEntity="LocationAnchorEntity"/>
+    </entity>
+    <entity name="LocationAnchorEntity" representedClassName="LocationAnchorEntity" syncable="YES" codeGenerationType="class">
+        <attribute name="id" attributeType="UUID" usesScalarValueType="NO"/>
+        <attribute name="latitude" optional="YES" attributeType="Double" defaultValueString="0.0" usesScalarValueType="YES"/>
+        <attribute name="longitude" optional="YES" attributeType="Double" defaultValueString="0.0" usesScalarValueType="YES"/>
+        <attribute name="name" optional="YES" attributeType="String" defaultValueString="&quot;&quot;"/>
+        <attribute name="radius" optional="YES" attributeType="Double" defaultValueString="150" usesScalarValueType="YES"/>
+        <relationship name="habits" optional="YES" toMany="YES" deletionRule="Nullify" destinationEntity="HabitEntity" inverseName="locationAnchor" inverseEntity="HabitEntity"/>
     </entity>
 </model>

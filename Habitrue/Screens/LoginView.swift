@@ -44,14 +44,29 @@ struct LoginView: View {
                                 .foregroundStyle(.red)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                         }
+                        
+                        if let info = viewModel.infoMessage {
+                            Text(info)
+                                .font(.system(size: 13))
+                                .foregroundStyle(.green)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
 
                         PrimaryButton(
                             title: "Login",
                             isLoading: viewModel.isLoading,
                             isDisabled: !viewModel.isLoginValid
-                        ) {
+                        )
+                        {
                             viewModel.login(onSuccess: onLoginSuccess)
                         }
+                        
+                        Button("Forgot password?") {
+                            viewModel.sendPasswordReset()
+                        }
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(AppTheme.accent)
+                        .buttonStyle(.plain)
                     }
                     .padding(20)
                     .appGlassCard()

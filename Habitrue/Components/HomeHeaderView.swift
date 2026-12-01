@@ -7,35 +7,42 @@ struct HomeHeaderView: View {
     var onAvatarTap: () -> Void = {}
 
     var body: some View {
-        HStack(alignment: .top) {
+        HStack(alignment: .center) {
             VStack(alignment: .leading, spacing: 2) {
+                Text(dateText.uppercased())
+                    .font(.system(size: 13, weight: .semibold))
+                    .tracking(0.5)
+                    .foregroundStyle(AppTheme.textSecondary)
                 Text(title)
                     .font(.system(size: 32, weight: .bold))
-                Text(dateText)
-                    .font(.system(size: 16))
-                    .foregroundStyle(AppTheme.textSecondary)
+                    .foregroundStyle(AppTheme.textPrimary)
             }
             Spacer()
             Button(action: onAvatarTap) {
-                AvatarView(emoji: avatarEmoji)
+                HStack(spacing: 8) {
+                    Text(avatarEmoji)
+                        .font(.system(size: 16))
+                        .frame(width: 28, height: 28)
+                        .background(
+                            LinearGradient(colors: [.orange.opacity(0.45), .pink.opacity(0.45)],
+                                           startPoint: .top, endPoint: .bottom),
+                            in: Circle()
+                        )
+                    Text("Profile")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(AppTheme.textPrimary)
+                }
+                .padding(.leading, 8)
+                .padding(.trailing, 14)
+                .padding(.vertical, 8)
+                .appGlassControl(cornerRadius: 22)
             }
             .buttonStyle(.plain)
         }
     }
 }
 
-private struct AvatarView: View {
-    let emoji: String
-    var body: some View {
-        Circle()
-            .fill(LinearGradient(colors: [.orange.opacity(0.35), .pink.opacity(0.35)], startPoint: .top, endPoint: .bottom))
-            .frame(width: 48, height: 48)
-            .appGlassCircle(tint: .orange)
-            .overlay(Text(emoji).font(.system(size: 22)))
-    }
-}
-
 #Preview {
-    HomeHeaderView(title: "Habitrue", dateText: "Today, July 4")
+    HomeHeaderView(title: "Daily Habits", dateText: "Today, Mon, Nov 30")
         .padding()
 }

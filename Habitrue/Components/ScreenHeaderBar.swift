@@ -2,16 +2,18 @@ import SwiftUI
 
 struct ScreenHeaderBar: View {
     let title: String
-    var onBack: () -> Void
+    var onBack: (() -> Void)? = nil
 
     var body: some View {
         HStack(spacing: 16) {
-            Button(action: onBack) {
-                Image(systemName: "chevron.left")
-                    .font(.system(size: 20, weight: .semibold))
-                    .foregroundStyle(AppTheme.textPrimary)
+            if let onBack {
+                Button(action: onBack) {
+                    Image(systemName: "chevron.left")
+                        .font(.system(size: 20, weight: .semibold))
+                        .foregroundStyle(AppTheme.textPrimary)
+                }
+                .buttonStyle(.plain)
             }
-            .buttonStyle(.plain)
 
             Text(title)
                 .font(.system(size: 26, weight: .bold))

@@ -10,32 +10,33 @@ struct AddHabitView: View {
             ScrollView {
                 AppGlassEffectContainer(spacing: 18) {
                     VStack(alignment: .leading, spacing: 18) {
+                        HabitPreviewCard(
+                            emoji: viewModel.icon,
+                            title: viewModel.name,
+                            subtitle: previewSubtitle,
+                            color: viewModel.color
+                        )
                         formCard {
-                            FormSectionLabel(title: "Habit name")
+                            FormSectionLabel(title: "HABIT TITLE")
                             AuthTextField(icon: "pencil", placeholder: "e.g. Morning run", text: $viewModel.name)
                         }
-
                         formCard {
-                            FormSectionLabel(title: "Note")
-                            HabitNoteEditor(text: $viewModel.note)
-                        }
-
-                        formCard {
-                            FormSectionLabel(title: "Frequency")
-                            FrequencyPicker(selection: $viewModel.frequency)
-                        }
-
-                        formCard {
-                            FormSectionLabel(title: "Icon")
+                            FormSectionLabel(title: "ICON")
                             IconPickerGrid(selection: $viewModel.icon)
                         }
-
                         formCard {
-                            FormSectionLabel(title: "Color")
+                            FormSectionLabel(title: "COLOR THEME")
                             ColorPickerRow(selection: $viewModel.color)
                                 .padding(.vertical, 4)
                         }
-
+                        formCard {
+                            FormSectionLabel(title: "FREQUENCY")
+                            FrequencyPicker(selection: $viewModel.frequency)
+                        }
+                        formCard {
+                            FormSectionLabel(title: "WHY IT MATTERS")
+                            HabitNoteEditor(text: $viewModel.note)
+                        }
                         SettingsToggleRow(title: "Add location anchor", isOn: $viewModel.hasLocationAnchor)
                             .appGlassCard(cornerRadius: 16)
                     }
@@ -61,6 +62,11 @@ struct AddHabitView: View {
                 }
             }
         }
+    }
+
+    private var previewSubtitle: String {
+        let note = viewModel.note.trimmingCharacters(in: .whitespacesAndNewlines)
+        return note.isEmpty ? viewModel.frequency.label : "\(viewModel.frequency.label) · \(note)"
     }
 
     private func formCard<Content: View>(@ViewBuilder content: () -> Content) -> some View {

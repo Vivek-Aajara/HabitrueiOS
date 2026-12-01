@@ -1,170 +1,125 @@
 import SwiftUI
+import UIKit
 
 struct HomeView: View {
-    @StateObject private var viewModel = HomeViewModel()
+    @ObservedObject var viewModel: HomeViewModel
     @ObservedObject private var profile = UserProfileStore.shared
     @State private var isProfilePresented = false
     @State private var habitPendingDelete: Habit?
-    var onLogout: () -> Void = {}
+
+    var onOpenStats: () -> Void = {}
+    var onOpenBadges: () -> Void = {}
+    var onOpenSettings: () -> Void = {}
+
+    private var insights: Insights { viewModel.insights }
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                AppGlassEffectContainer(spacing: AppTheme.spacing) {
-                    VStack(spacing: AppTheme.spacing) {
-                        HomeHeaderView(title: "Habitrue", dateText: viewModel.todayText, avatarEmoji: profile.avatarEmoji) {
-                            withAnimation(.easeInOut(duration: 0.25)) {
-                                viewModel.isProfileMenuPresented = true
-                            }
-                        }
+        ScrollView {
+            AppGlassEffectContainer(spacing: AppTheme.spacing) {
+                VStack(spacing: AppTheme.spacing) {
+                    HomeHeaderView(title: "Daily Habits", dateText: viewModel.todayText, avatarEmoji: profile.avatarEmoji) {
+                        isProfilePresented = true
+                    }
 
-                        CreateHabitCard {
-                            viewModel.isPresentingNewHabit = true
-                        }
+                    StreakBanner(days: insights.bestStreak, status: streakStatus, onStats: onOpenStats)
 
-                        WeekProgressCard(kicker: "改善", heading: "This week", subKicker: "今週", days: viewModel.weekDays)
+                    HStack(spacing: 12) {
+                        QuickStatTile(icon: "chart.bar.fill", title: "Analytics", subtitle: "Charts & XP",
+                                      tint: AppTheme.accent, action: onOpenStats)
+                        QuickStatTile(icon: "trophy.fill", title: "Badges", subtitle: "\(insights.unlockedCount) Unlocked",
+                                      tint: AppTheme.warning, action: onOpenBadges)
+                    }
 
-                        StreakCard(days: viewModel.streakDays, kanji: "日",
-                                   quote: "Success is the sum of small efforts, repeated day in and day out.")
+                    WeekStripCard(days: insights.weekDays)
 
-                        sectionHeader
+                    sectionHeader
 
-                        if viewModel.todayHabits.isEmpty {
-                            EmptyHabitsView { viewModel.isPresentingNewHabit = true }
-                        } else {
-                            ForEach(viewModel.todayHabits) { habit in
-                                TodayHabitCard(
-                                    habit: habit,
-                                    onMarkDone: { viewModel.toggleDone(habit) },
-                                    onDelete: { habitPendingDelete = habit }
-                                )
-                            }
+                    if viewModel.todayHabits.isEmpty {
+                        EmptyHabitsView()
+                    } else {
+                        ForEach(viewModel.todayHabits) { habit in
+                            TodayHabitCard(
+                                habit: habit,
+                                onMarkDone: { viewModel.toggleDone(habit) },
+                                onDelete: { habitPendingDelete = habit }
+                            )
                         }
                     }
-                    .padding(.horizontal, AppTheme.padding)
-                    .padding(.top, 12)
-                    .padding(.bottom, 28)
                 }
-            }
-            .background(AppTheme.appBackground)
-            .sheet(isPresented: $viewModel.isPresentingNewHabit) {
-                AddHabitView { habit in viewModel.addHabit(habit) }
-            }
-            .sheet(isPresented: $isProfilePresented) {
-                ProfileView(
-                    profile: profile,
-                    streakDays: viewModel.streakDays,
-                    completedHabits: viewModel.completedHabitCount,
-                    totalHabits: viewModel.todayHabits.count
-                )
-            }
-            .navigationDestination(isPresented: $viewModel.showSettings) {
-                SettingsView(onLogout: onLogout)
-            }
-            .overlay {
-                if viewModel.isProfileMenuPresented {
-                    profileMenuOverlay
-                }
-            }
-            .confirmationDialog(
-                "Delete this habit?",
-                isPresented: Binding(get: { habitPendingDelete != nil }, set: { if !$0 { habitPendingDelete = nil } }),
-                presenting: habitPendingDelete
-            ) { habit in
-                Button("Delete", role: .destructive) {
-                    viewModel.deleteHabit(habit)
-                    habitPendingDelete = nil
-                }
-                Button("Cancel", role: .cancel) {}
-            } message: { habit in
-                Text("\"\(habit.title)\" and its streak history will be removed.")
+                .padding(.horizontal, AppTheme.padding)
+                .padding(.top, 12)
+                .padding(.bottom, 24)
             }
         }
+        .background(AppTheme.appBackground)
+        .task { await syncAndReload() }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
+            Task { await syncAndReload() }
+        }
+        .sheet(isPresented: $isProfilePresented) {
+            ProfileView(profile: profile, insights: insights, onOpenSettings: onOpenSettings)
+        }
+        .confirmationDialog(
+            "Delete this habit?",
+            isPresented: Binding(get: { habitPendingDelete != nil }, set: { if !$0 { habitPendingDelete = nil } }),
+            presenting: habitPendingDelete
+        ) { habit in
+            Button("Delete", role: .destructive) {
+                viewModel.deleteHabit(habit)
+                habitPendingDelete = nil
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { habit in
+            Text("\"\(habit.title)\" and its streak history will be removed.")
+        }
+    }
+
+    // Pulls from the cloud (throttled to once a minute inside SyncService), then reloads local data.
+    // Reloading on every foreground also resets "done" at midnight.
+    private func syncAndReload() async {
+        await SyncService.shared.refresh()
+        viewModel.loadHabits()
+    }
+
+    private var streakStatus: String {
+        if viewModel.todayHabits.isEmpty { return "Create a habit to start" }
+        return insights.remainingToday == 0 ? "All habits completed!" : "\(insights.remainingToday) left today"
     }
 
     private var sectionHeader: some View {
         HStack {
-            Text("Today's habits")
-                .font(.system(size: 20, weight: .bold))
-                .foregroundStyle(AppTheme.textPrimary)
-            Spacer()
-            Text("\(viewModel.completedHabitCount)/\(viewModel.todayHabits.count)")
-                .font(.system(size: 13, weight: .semibold))
+            Text("IN PROGRESS")
+                .font(.system(size: 13, weight: .bold))
+                .tracking(1)
                 .foregroundStyle(AppTheme.textSecondary)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 6)
-                .appGlassControl(cornerRadius: 12, tint: AppTheme.fieldBackground, isInteractive: false)
+            Spacer()
+            Text("\(insights.todayPercent)% COMPLETE")
+                .font(.system(size: 13, weight: .bold))
+                .tracking(0.5)
+                .foregroundStyle(AppTheme.accentSecondary)
         }
         .padding(.top, 4)
-    }
-
-    private var profileMenuOverlay: some View {
-        ZStack(alignment: .trailing) {
-            AppTheme.scrim
-                .ignoresSafeArea()
-                .onTapGesture {
-                    withAnimation(.easeInOut(duration: 0.25)) { viewModel.isProfileMenuPresented = false }
-                }
-
-            ProfileMenuView(
-                userName: profile.displayName,
-                tagline: viewModel.userTagline,
-                avatarEmoji: profile.avatarEmoji,
-                onClose: { withAnimation(.easeInOut(duration: 0.25)) { viewModel.isProfileMenuPresented = false } },
-                onProfileTap: {
-                    viewModel.isProfileMenuPresented = false
-                    isProfilePresented = true
-                },
-                onSettingsTap: {
-                    viewModel.isProfileMenuPresented = false
-                    viewModel.showSettings = true
-                },
-                onLogoutTap: onLogout
-            )
-            .frame(width: 300)
-            .ignoresSafeArea()
-            .transition(.move(edge: .trailing))
-        }
     }
 }
 
 private struct EmptyHabitsView: View {
-    var action: () -> Void
-
     var body: some View {
-        VStack(spacing: 12) {
-            Image(systemName: "sparkles")
-                .font(.system(size: 28, weight: .semibold))
-                .foregroundStyle(AppTheme.accent)
-                .frame(width: 58, height: 58)
-                .appGlassCircle(tint: AppTheme.accent, isInteractive: false)
-
-            Text("No habits for today")
+        VStack(spacing: 10) {
+            Text("🌱").font(.system(size: 44))
+            Text("No habits created yet")
                 .font(.system(size: 18, weight: .bold))
                 .foregroundStyle(AppTheme.textPrimary)
-
-            Text("Create a habit with an icon, color, and note so it is easy to act on later.")
+            Text("Tap the + button below to create your first habit.")
                 .font(.system(size: 14))
                 .foregroundStyle(AppTheme.textSecondary)
                 .multilineTextAlignment(.center)
-
-            Button(action: action) {
-                Text("Create habit")
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(AppTheme.textOnAccent)
-                    .padding(.horizontal, 18)
-                    .padding(.vertical, 12)
-                    .appGlassControl(cornerRadius: 16, tint: AppTheme.accent)
-            }
-            .buttonStyle(.plain)
-            .padding(.top, 4)
         }
         .frame(maxWidth: .infinity)
-        .padding(22)
+        .padding(28)
         .appGlassCard()
     }
 }
 
 #Preview {
-    HomeView()
+    HomeView(viewModel: HomeViewModel())
 }
