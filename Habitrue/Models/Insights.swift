@@ -153,8 +153,8 @@ struct Insights {
             ("streak7", "🔥", "Streak Starter", "7-day streak", AppTheme.warning),
             ("perfect", "⭐️", "Perfectionist", "100% weekly check-in", AppTheme.accent),
             ("champion", "🏆", "Champion", "Completed all daily habits", AppTheme.accentSecondary),
-            ("diamond", "💎", "Diamond", "100 total check-ins", Color(hex: "74B9FF")),
-            ("sprint", "🌙", "21-Day Sprint", "21-day streak", Color(hex: "A29BFE"))
+            ("diamond", "💎", "Diamond", "100 total check-ins", Color(hex: "5F7F8A")),
+            ("sprint", "🌙", "21-Day Sprint", "21-day streak", Color(hex: "8E4A5F"))
         ]
         return defs.map {
             Achievement(id: $0.0, emoji: $0.1, title: $0.2, detail: $0.3, tint: $0.4, isUnlocked: earned.contains($0.0))
