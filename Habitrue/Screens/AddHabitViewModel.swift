@@ -6,7 +6,7 @@ final class AddHabitViewModel: ObservableObject {
     @Published var note = ""
     @Published var frequency: HabitFrequency = .daily
     @Published var icon = "🎯"
-    @Published var color: Color = AppTheme.accent
+    @Published var color: Color = Color(hex: AppTheme.habitPalette[0])
     @Published var hasLocationAnchor = false
 
     var isValid: Bool { !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }

@@ -16,19 +16,12 @@ struct HomeView: View {
     var body: some View {
         ScrollView {
             AppGlassEffectContainer(spacing: AppTheme.spacing) {
-                VStack(spacing: AppTheme.spacing) {
-                    HomeHeaderView(title: "Daily Habits", dateText: viewModel.todayText, avatarEmoji: profile.avatarEmoji) {
+                VStack(spacing: 11) {
+                    HomeHeaderView(title: "Today", dateText: viewModel.todayText, avatarEmoji: profile.avatarEmoji) {
                         isProfilePresented = true
                     }
 
                     StreakBanner(days: insights.bestStreak, status: streakStatus, onStats: onOpenStats)
-
-                    HStack(spacing: 12) {
-                        QuickStatTile(icon: "chart.bar.fill", title: "Analytics", subtitle: "Charts & XP",
-                                      tint: AppTheme.accent, action: onOpenStats)
-                        QuickStatTile(icon: "trophy.fill", title: "Badges", subtitle: "\(insights.unlockedCount) Unlocked",
-                                      tint: AppTheme.warning, action: onOpenBadges)
-                    }
 
                     WeekStripCard(days: insights.weekDays)
 
@@ -88,7 +81,7 @@ struct HomeView: View {
 
     private var sectionHeader: some View {
         HStack {
-            Text("IN PROGRESS")
+            Text("MY HABITS")
                 .font(.system(size: 13, weight: .bold))
                 .tracking(1)
                 .foregroundStyle(AppTheme.textSecondary)

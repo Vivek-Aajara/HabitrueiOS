@@ -126,10 +126,10 @@ struct StatsView: View {
         Text("✨ Every small step matters.\nStart today!")
             .font(.system(size: 17, weight: .bold))
             .multilineTextAlignment(.center)
-            .foregroundStyle(AppTheme.textPrimary)
+            .foregroundStyle(AppTheme.onStreak)
             .frame(maxWidth: .infinity)
             .padding(22)
-            .appGlassCard(cornerRadius: 22, tint: AppTheme.accent)
+            .appGlassCard(cornerRadius: 22, tint: AppTheme.plum)
     }
 }
 

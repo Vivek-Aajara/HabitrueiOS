@@ -11,18 +11,16 @@ struct LoginView: View {
                 VStack(spacing: 24) {
                     Spacer(minLength: 40)
 
-                    Image("HabitrueLogo")
-                        .resizable()
-                        .scaledToFit()
+                    AlpineLandscape()
                         .frame(width: 84, height: 84)
                         .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
                         .shadow(color: AppTheme.accent.opacity(0.18), radius: 18, y: 8)
 
                     VStack(spacing: 6) {
-                        Text("Welcome Back")
-                            .font(.system(size: 30, weight: .bold))
+                        Text("Welcome back")
+                            .font(.system(size: 30, weight: .semibold, design: .serif))
                             .foregroundStyle(AppTheme.textPrimary)
-                        Text("Please sign in to continue")
+                        Text("Sign in to pick up where you left off.")
                             .font(.system(size: 16))
                             .foregroundStyle(AppTheme.textSecondary)
                     }
@@ -53,7 +51,7 @@ struct LoginView: View {
                         }
 
                         PrimaryButton(
-                            title: "Login",
+                            title: "Sign in",
                             isLoading: viewModel.isLoading,
                             isDisabled: !viewModel.isLoginValid
                         )

@@ -36,7 +36,7 @@ final class HomeViewModel: ObservableObject {
 
     var todayText: String {
         let formatter = DateFormatter()
-        formatter.dateFormat = "'Today,' EEE, MMM d"
+        formatter.dateFormat = "EEEE, MMM d"
         return formatter.string(from: Date())
     }
 

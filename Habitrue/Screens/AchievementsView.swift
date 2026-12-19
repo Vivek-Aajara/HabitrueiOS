@@ -33,7 +33,7 @@ struct AchievementsView: View {
             HStack(spacing: 14) {
                 Text("\(insights.level)")
                     .font(.system(size: 20, weight: .bold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(AppTheme.onSolid)
                     .frame(width: 46, height: 46)
                     .background(LinearGradient(colors: [AppTheme.accent, AppTheme.accentSecondary],
                                                startPoint: .topLeading, endPoint: .bottomTrailing), in: Circle())

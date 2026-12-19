@@ -10,13 +10,13 @@ struct SplashView: View {
         ZStack {
             AppTheme.appBackground
 
-            Image("HabitrueLogo")
-                .resizable()
-                .scaledToFit()
+            AlpineLandscape()
                 .frame(width: 140, height: 140)
                 .clipShape(RoundedRectangle(cornerRadius: 36, style: .continuous))
                 .shadow(color: AppTheme.accent.opacity(0.24), radius: 24, y: 12)
                 .scaleEffect(scale)
+            Text("Habitrue").font(.system(size: 36, weight: .semibold, design: .serif))
+                .foregroundStyle(AppTheme.textPrimary).offset(y: 110)
                 .opacity(opacity)
         }
         .onAppear {

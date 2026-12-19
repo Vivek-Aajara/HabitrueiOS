@@ -11,16 +11,14 @@ struct SignUpView: View {
                 VStack(spacing: 22) {
                     Spacer(minLength: 24)
 
-                    Image("HabitrueLogo")
-                        .resizable()
-                        .scaledToFit()
+                    AlpineLandscape()
                         .frame(width: 84, height: 84)
                         .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
                         .shadow(color: AppTheme.accent.opacity(0.18), radius: 18, y: 8)
 
                     VStack(spacing: 6) {
                         Text("Create Account")
-                            .font(.system(size: 30, weight: .bold))
+                            .font(.system(size: 30, weight: .semibold, design: .serif))
                             .foregroundStyle(AppTheme.textPrimary)
                         Text("Start your journey with us")
                             .font(.system(size: 16))
