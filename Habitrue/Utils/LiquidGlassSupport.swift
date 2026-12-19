@@ -23,24 +23,14 @@ struct AppGlassEffectContainer<Content: View>: View {
 extension View {
     @ViewBuilder
     func appGlassCard(cornerRadius: CGFloat = AppTheme.cornerRadius, tint: Color = AppTheme.cardLight) -> some View {
-        if #available(iOS 26.0, *) {
-            self
-                .background(tint.opacity(0.24), in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-                .glassEffect(.regular.tint(tint.opacity(0.35)), in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-        } else {
-            self.background(tint, in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-        }
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        self.background(tint, in: shape)
+            .overlay(shape.strokeBorder(AppTheme.divider, lineWidth: 0.7))
+            .shadow(color: AppTheme.carbon.opacity(0.04), radius: 7, y: 3)
     }
 
-    @ViewBuilder
     func appGlassCard(cornerRadius: CGFloat = AppTheme.cornerRadius, gradient: LinearGradient) -> some View {
-        if #available(iOS 26.0, *) {
-            self
-                .background(gradient.opacity(0.55), in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-                .glassEffect(.regular, in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-        } else {
-            self.background(gradient, in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-        }
+        self.background(gradient, in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
     }
 
     @ViewBuilder
