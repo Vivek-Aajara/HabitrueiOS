@@ -59,6 +59,8 @@ struct SettingsView: View {
                     .padding(.horizontal, AppTheme.padding)
                 }
             }
+            // Lets the content scroll up past the floating tab bar so Log Out is reachable.
+            .contentMargins(.bottom, 110, for: .scrollContent)
         }
         .background(AppTheme.appBackground)
         .navigationBarBackButtonHidden(true)
@@ -77,7 +79,7 @@ struct SettingsView: View {
         HStack(spacing: 14) {
             Text(String(profile.displayName.prefix(1)).uppercased())
                 .font(.system(size: 20, weight: .bold))
-                .foregroundStyle(.white)
+                .foregroundStyle(AppTheme.onSolid)
                 .frame(width: 48, height: 48)
                 .background(LinearGradient(colors: [AppTheme.accent, AppTheme.accentSecondary],
                                            startPoint: .topLeading, endPoint: .bottomTrailing), in: Circle())
