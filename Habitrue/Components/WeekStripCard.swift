@@ -7,20 +7,22 @@ struct WeekStripCard: View {
     var body: some View {
         HStack(spacing: 0) {
             ForEach(days) { day in
-                VStack(spacing: 8) {
+                VStack(spacing: 6) {
                     ZStack {
                         Circle()
                             .stroke(day.isToday ? AppTheme.accent : AppTheme.divider, lineWidth: day.isToday ? 2 : 1.5)
-                            .frame(width: 34, height: 34)
+                            .frame(width: 30, height: 30)
                         if day.isCompleted {
                             Circle()
-                                .fill(LinearGradient(colors: [AppTheme.accent, AppTheme.accentSecondary],
-                                                     startPoint: .topLeading, endPoint: .bottomTrailing))
-                                .frame(width: 34, height: 34)
+                                .fill(AppTheme.accent)
+                                .frame(width: 30, height: 30)
                             Image(systemName: "checkmark")
                                 .font(.system(size: 13, weight: .bold))
-                                .foregroundStyle(.white)
+                                .foregroundStyle(AppTheme.onSolid)
                         }
+                    }
+                    .overlay {
+                        if day.isToday { Circle().stroke(AppTheme.accent, lineWidth: 1.5).padding(-3) }
                     }
                     Text(day.label)
                         .font(.system(size: 10, weight: .bold))
@@ -29,7 +31,7 @@ struct WeekStripCard: View {
                 .frame(maxWidth: .infinity)
             }
         }
-        .padding(.vertical, 16)
+        .padding(.vertical, 12)
         .padding(.horizontal, 8)
         .appGlassCard(cornerRadius: 20)
     }

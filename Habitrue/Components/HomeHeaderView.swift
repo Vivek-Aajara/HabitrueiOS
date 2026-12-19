@@ -14,30 +14,19 @@ struct HomeHeaderView: View {
                     .tracking(0.5)
                     .foregroundStyle(AppTheme.textSecondary)
                 Text(title)
-                    .font(.system(size: 32, weight: .bold))
+                    .font(.system(size: 32, weight: .semibold, design: .serif))
                     .foregroundStyle(AppTheme.textPrimary)
             }
             Spacer()
             Button(action: onAvatarTap) {
-                HStack(spacing: 8) {
-                    Text(avatarEmoji)
-                        .font(.system(size: 16))
-                        .frame(width: 28, height: 28)
-                        .background(
-                            LinearGradient(colors: [.orange.opacity(0.45), .pink.opacity(0.45)],
-                                           startPoint: .top, endPoint: .bottom),
-                            in: Circle()
-                        )
-                    Text("Profile")
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(AppTheme.textPrimary)
-                }
-                .padding(.leading, 8)
-                .padding(.trailing, 14)
-                .padding(.vertical, 8)
-                .appGlassControl(cornerRadius: 22)
+                Text(avatarEmoji)
+                    .font(.title3)
+                    .frame(width: 44, height: 44)
+                    .background(AppTheme.cardLight, in: Circle())
+                    .overlay(Circle().strokeBorder(AppTheme.divider))
             }
-            .buttonStyle(.plain)
+            .accessibilityLabel("Profile")
+            .buttonStyle(DropButtonStyle())
         }
     }
 }
@@ -45,4 +34,5 @@ struct HomeHeaderView: View {
 #Preview {
     HomeHeaderView(title: "Daily Habits", dateText: "Today, Mon, Nov 30")
         .padding()
+        .background(AppTheme.appBackground)
 }

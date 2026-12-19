@@ -12,8 +12,10 @@ struct HabitTabBar: View {
     @State private var dragX: CGFloat?
     @State private var barWidth: CGFloat = 340
 
-    private let addWidth: CGFloat = 84
-    private let pillHeight: CGFloat = 54
+    private let addWidth: CGFloat = 60
+    private let restHeight: CGFloat = 54
+    private let touchedHeight: CGFloat = 76
+    private let itemHeight: CGFloat = 54
 
     // MARK: - Layout math
 
@@ -55,37 +57,41 @@ struct HabitTabBar: View {
         .onGeometryChange(for: CGFloat.self, of: { $0.size.width }, action: { barWidth = $0 })
         .background(alignment: .leading) { pill }
         .contentShape(Rectangle())
-        .simultaneousGesture(dragGesture)
+        .simultaneousGesture(touchGesture)
         .onChange(of: hoverTab) { _, new in
             if new != nil { UISelectionFeedbackGenerator().selectionChanged() }
         }
         .padding(.horizontal, 8)
-        .padding(.vertical, 8)
-        .tabBarGlass()
-        .shadow(color: .black.opacity(0.18), radius: 18, y: 8)
+        .padding(.vertical, 5)
+        .background(AppTheme.cardLight, in: Capsule())
+        .overlay(Capsule().strokeBorder(AppTheme.divider, lineWidth: 1))
+        .shadow(color: .black.opacity(0.09), radius: 12, y: 8)
         .padding(.horizontal, 16)
         .padding(.bottom, 6)
     }
 
     // MARK: - Pieces
 
-    // Glass cylinder that slides under the selected tab (or follows the finger).
     private var pill: some View {
-        let width = max(slotWidth - 6, 0)
-        return CylinderTile(isActive: dragX != nil)
-            .frame(width: width, height: pillHeight)
-            .scaleEffect(dragX == nil ? 1 : 1.1)
+        let isTouched = dragX != nil
+        let width = max(slotWidth + (isTouched ? 10 : -4), 0)
+        let height = isTouched ? touchedHeight : restHeight
+        return DropTile(isActive: isTouched)
+            .frame(width: width, height: height)
             .offset(x: pillCenter - width / 2)
             .animation(.spring(response: 0.38, dampingFraction: 0.8), value: selected)
+            .animation(.spring(response: 0.3, dampingFraction: 0.72), value: isTouched)
             .animation(.interactiveSpring(response: 0.22, dampingFraction: 0.82), value: dragX)
     }
 
-    private var dragGesture: some Gesture {
-        DragGesture(minimumDistance: 6)
+    private var touchGesture: some Gesture {
+        DragGesture(minimumDistance: 0)
             .onChanged { value in
+                guard tab(at: value.startLocation.x) != nil else { return }
                 dragX = value.location.x
             }
             .onEnded { value in
+                guard tab(at: value.startLocation.x) != nil else { return }
                 if let target = tab(at: value.location.x), target != selected {
                     UIImpactFeedbackGenerator(style: .light).impactOccurred()
                     selected = target
@@ -98,7 +104,6 @@ struct HabitTabBar: View {
         let isHighlighted = highlighted == tab
         return Button {
             guard selected != tab else { return }
-            UIImpactFeedbackGenerator(style: .light).impactOccurred()
             selected = tab
         } label: {
             VStack(spacing: 3) {
@@ -106,10 +111,13 @@ struct HabitTabBar: View {
                     .font(.system(size: 19, weight: .semibold))
                     .symbolEffect(.bounce, value: isHighlighted)
                 Text(title)
-                    .font(.system(size: 10.5, weight: .semibold))
+                    .font(.system(size: 10.5, weight: isHighlighted ? .bold : .semibold))
             }
-            .foregroundStyle(isHighlighted ? AppTheme.accent : AppTheme.textSecondary)
-            .frame(width: slotWidth, height: pillHeight)
+            .foregroundStyle(isHighlighted ? AppTheme.textPrimary : AppTheme.textSecondary)
+            .shadow(color: isHighlighted ? AppTheme.accent.opacity(0.08) : .clear, radius: 4, y: 1)
+            .scaleEffect(isHighlighted ? 1.08 : 1)
+            .animation(.spring(response: 0.3, dampingFraction: 0.7), value: isHighlighted)
+            .frame(width: slotWidth, height: itemHeight)
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
@@ -123,77 +131,22 @@ struct HabitTabBar: View {
             onAdd()
         } label: {
             ZStack {
-                Circle()
-                    .fill(AppTheme.accent.opacity(0.45))
-                    .frame(width: 68, height: 68)
-                    .blur(radius: 14)
-
-                Circle()
-                    .fill(LinearGradient(colors: [AppTheme.accent, AppTheme.accentSecondary],
-                                         startPoint: .topLeading, endPoint: .bottomTrailing))
-                    .frame(width: 68, height: 68)
-                    .overlay(
-                        Circle().fill(LinearGradient(colors: [.white.opacity(0.35), .clear],
-                                                     startPoint: .top, endPoint: .center))
-                    )
-                    .overlay(Circle().strokeBorder(.white.opacity(0.35), lineWidth: 1))
-
+                Circle().fill(AppTheme.accent).frame(width: 50, height: 50)
                 Image(systemName: "plus")
-                    .font(.system(size: 30, weight: .bold))
-                    .foregroundStyle(.white)
-                    .shadow(color: .black.opacity(0.2), radius: 2, y: 1)
+                    .font(.system(size: 24, weight: .medium))
+                    .foregroundStyle(AppTheme.onSolid)
             }
-            .frame(width: addWidth, height: 68)
+            .frame(width: addWidth, height: 54)
         }
         .buttonStyle(PressScaleStyle())
         .accessibilityLabel("New habit")
     }
 }
 
-// MARK: - Cylinder tile
-// Ex. Approach: a Capsule with a vertical light-to-dark gradient (round body), a thin glossy
-// highlight along the top (light hitting the tube), and a soft rim so it reads as glass.
-
-private struct CylinderTile: View {
+private struct DropTile: View {
     var isActive: Bool
-
     var body: some View {
-        let a = AppTheme.accent
-        ZStack {
-            Capsule()
-                .fill(LinearGradient(
-                    colors: [
-                        a.opacity(isActive ? 0.62 : 0.46),
-                        a.opacity(isActive ? 0.30 : 0.16),
-                        a.opacity(isActive ? 0.50 : 0.32)
-                    ],
-                    startPoint: .top, endPoint: .bottom))
-
-            // glossy highlight along the top of the tube
-            Capsule()
-                .fill(LinearGradient(colors: [.white.opacity(0.42), .white.opacity(0.02)],
-                                     startPoint: .top, endPoint: .bottom))
-                .frame(height: 20)
-                .padding(.horizontal, 10)
-                .frame(maxHeight: .infinity, alignment: .top)
-                .padding(.top, 4)
-
-            // soft glow along the bottom edge
-            Capsule()
-                .fill(AppTheme.accentSecondary.opacity(0.22))
-                .frame(height: 8)
-                .blur(radius: 5)
-                .padding(.horizontal, 14)
-                .frame(maxHeight: .infinity, alignment: .bottom)
-                .padding(.bottom, 3)
-
-            Capsule()
-                .strokeBorder(
-                    LinearGradient(colors: [.white.opacity(0.6), .white.opacity(0.05), .white.opacity(0.25)],
-                                   startPoint: .top, endPoint: .bottom),
-                    lineWidth: 1)
-        }
-        .shadow(color: a.opacity(isActive ? 0.45 : 0.2), radius: isActive ? 12 : 7, y: 4)
+        Capsule().fill(AppTheme.accent.opacity(isActive ? 0.18 : 0.09))
     }
 }
 
@@ -204,19 +157,6 @@ private struct PressScaleStyle: ButtonStyle {
         configuration.label
             .scaleEffect(configuration.isPressed ? 0.88 : 1)
             .animation(.spring(response: 0.25, dampingFraction: 0.6), value: configuration.isPressed)
-    }
-}
-
-private extension View {
-    @ViewBuilder
-    func tabBarGlass() -> some View {
-        if #available(iOS 26.0, *) {
-            self.glassEffect(.regular, in: Capsule())
-        } else {
-            self
-                .background(.ultraThinMaterial, in: Capsule())
-                .overlay(Capsule().strokeBorder(.white.opacity(0.14), lineWidth: 1))
-        }
     }
 }
 

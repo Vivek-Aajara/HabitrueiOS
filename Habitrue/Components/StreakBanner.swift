@@ -1,55 +1,60 @@
 import SwiftUI
 
-// Compact streak card for Home: flame badge, big day count, status line, "Stats" shortcut.
 struct StreakBanner: View {
+    @Environment(\.colorScheme) private var scheme
     let days: Int
     let status: String
-    var onStats: () -> Void = {}
+    var onStats: () -> Void
 
     var body: some View {
-        HStack(spacing: 16) {
-            Text("🔥")
-                .font(.system(size: 30))
-                .frame(width: 62, height: 62)
-                .background(.white.opacity(0.2), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text("\(days)")
-                        .font(.system(size: 38, weight: .bold))
-                    Text("day streak")
-                        .font(.system(size: 15, weight: .semibold))
-                        .opacity(0.9)
-                }
-                Text(status)
-                    .font(.system(size: 13, weight: .medium))
-                    .opacity(0.85)
+        Button(action: onStats) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("BEST STREAK").font(.caption.bold()).tracking(1.6)
+                Text(days == 1 ? "1 day" : "\(days) days")
+                    .font(.system(size: 40, weight: .medium, design: .serif))
+                    .foregroundStyle(scheme == .dark ? Color.white : AppTheme.plum)
+                Label(status, systemImage: "arrow.up.right")
+                    .font(.subheadline.weight(.medium))
             }
-            .foregroundStyle(.white)
-
-            Spacer(minLength: 0)
-
-            Button(action: onStats) {
-                HStack(spacing: 2) {
-                    Text("Stats")
-                    Image(systemName: "chevron.right").font(.system(size: 10, weight: .bold))
-                }
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(.white)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 7)
-                .background(.white.opacity(0.22), in: Capsule())
+            .foregroundStyle(scheme == .dark ? AppTheme.almond : AppTheme.velvet)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(20)
+            .background {
+                AlpineLandscape()
+                    .overlay(readabilityGradient)
             }
-            .buttonStyle(.plain)
+            .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                    .strokeBorder(AppTheme.divider, lineWidth: 0.7)
+            }
         }
-        .padding(AppTheme.padding)
-        .appGlassCard(gradient: LinearGradient(
-            colors: [AppTheme.accent, AppTheme.accentSecondary],
-            startPoint: .topLeading, endPoint: .bottomTrailing
-        ))
+        .buttonStyle(DropButtonStyle())
+        .accessibilityHint("View statistics")
+    }
+
+    private var readabilityGradient: LinearGradient {
+        let dark = scheme == .dark
+        let tint = dark ? AppTheme.plum : Color(hex: "FFF2DD")
+        return LinearGradient(stops: [
+            .init(color: tint.opacity(dark ? 0.99 : 0.68), location: 0),
+            .init(color: tint.opacity(dark ? 0.94 : 0.58), location: 0.36),
+            .init(color: tint.opacity(dark ? 0.16 : 0), location: 0.78)
+        ], startPoint: .leading, endPoint: .trailing)
     }
 }
 
-#Preview {
-    StreakBanner(days: 12, status: "2 left today").padding()
+struct AlpineLandscape: View {
+    var body: some View {
+        // Anchor to the right so square crops retain the sun and pine trees.
+        Color.clear
+            .overlay(alignment: .trailing) {
+                Image("Alpine")
+                    .resizable()
+                    .scaledToFill()
+            }
+            .clipped()
+            .accessibilityHidden(true)
+            .allowsHitTesting(false)
+    }
 }

@@ -16,7 +16,7 @@ struct ScreenHeaderBar: View {
             }
 
             Text(title)
-                .font(.system(size: 26, weight: .bold))
+                .font(.system(size: 26, weight: .semibold, design: .serif))
                 .foregroundStyle(AppTheme.textPrimary)
 
             Spacer()

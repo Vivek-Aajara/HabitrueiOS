@@ -10,19 +10,19 @@ struct PrimaryButton: View {
         Button(action: action) {
             Group {
                 if isLoading {
-                    ProgressView().tint(AppTheme.textOnAccent)
+                    ProgressView().tint(AppTheme.onSolid)
                 } else {
                     Text(title)
                         .font(.system(size: 16, weight: .semibold))
                 }
             }
-            .foregroundStyle(AppTheme.textOnAccent)
+            .foregroundStyle(AppTheme.onSolid)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 16)
-            .appGlassControl(cornerRadius: 16, tint: isDisabled ? AppTheme.textSecondary.opacity(0.45) : AppTheme.accent)
-            .opacity(isDisabled ? 0.72 : 1)
+            .background(AppTheme.accent, in: Capsule())
+            .opacity(isDisabled ? 0.6 : 1)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(DropButtonStyle())
         .disabled(isLoading || isDisabled)
     }
 }
@@ -34,4 +34,5 @@ struct PrimaryButton: View {
         PrimaryButton(title: "Disabled", isDisabled: true, action: {})
     }
     .padding()
+    .background(AppTheme.appBackground)
 }

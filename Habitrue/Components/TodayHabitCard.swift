@@ -6,87 +6,55 @@ struct TodayHabitCard: View {
     var onDelete: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            HStack(alignment: .center, spacing: 14) {
-                Text(habit.emoji)
-                    .font(.system(size: 28))
-                    .frame(width: 58, height: 58)
-                    .appGlassCircle(tint: habit.color, isInteractive: false)
-
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(habit.title)
-                        .font(.system(size: 19, weight: .bold))
-                        .foregroundStyle(AppTheme.textPrimary)
-                        .lineLimit(2)
-
-                    HStack(spacing: 8) {
-                        Text(habit.subtitleLocalized.isEmpty ? habit.frequency.label : habit.subtitleLocalized)
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(habit.color)
-
-                        if habit.streak > 0 {
-                            streakBadge
-                        }
-                    }
-
-                    if let anchor = habit.locationAnchor {
-                        locationBadge(anchor)
+        HStack(spacing: 12) {
+            Text(habit.emoji)
+                .font(.title2)
+                .frame(width: 44, height: 44)
+                .background(habit.color.opacity(0.16), in: Circle())
+            VStack(alignment: .leading, spacing: 4) {
+                Text(habit.title).font(.headline)
+                    .strikethrough(habit.isDone)
+                    .foregroundStyle(habit.isDone ? AppTheme.textSecondary : AppTheme.textPrimary)
+                HStack(spacing: 6) {
+                    Text(habit.subtitleLocalized.isEmpty ? habit.frequency.label : habit.subtitleLocalized)
+                    if habit.streak > 0 {
+                        Label(habit.streak == 1 ? "1 day" : "\(habit.streak) days", systemImage: "flame.fill")
                     }
                 }
-
-                Spacer(minLength: 8)
-
-                if habit.isDone {
-                    Image(systemName: "checkmark.seal.fill")
-                        .font(.system(size: 22, weight: .semibold))
-                        .foregroundStyle(habit.color)
+                .font(.caption)
+                .foregroundStyle(AppTheme.textSecondary)
+                if let anchor = habit.locationAnchor { locationBadge(anchor) }
+                if expanded && !habit.prompt.isEmpty {
+                    Text(habit.prompt).font(.subheadline).foregroundStyle(AppTheme.textSecondary)
                 }
-
-                Button(action: onDelete) {
-                    Image(systemName: "trash")
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(AppTheme.textSecondary)
-                        .frame(width: 32, height: 32)
-                        .appGlassCircle(tint: AppTheme.textSecondary, isInteractive: false)
-                }
-                .buttonStyle(.plain)
             }
-
-            Text(habit.prompt)
-                .font(.system(size: 15))
-                .foregroundStyle(AppTheme.textPrimary.opacity(0.78))
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 2)
-
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+            .onTapGesture { withAnimation { expanded.toggle() } }
+            Menu {
+                Button(expanded ? "Hide details" : "Show details") { expanded.toggle() }
+                Button("Delete habit", role: .destructive, action: onDelete)
+            } label: {
+                Image(systemName: "ellipsis").foregroundStyle(AppTheme.textSecondary)
+                    .frame(width: 30, height: 44)
+            }
+            .accessibilityLabel("Habit options")
             Button(action: onMarkDone) {
-                HStack(spacing: 8) {
-                    Image(systemName: habit.isDone ? "arrow.uturn.backward.circle.fill" : "checkmark.circle.fill")
-                        .font(.system(size: 17, weight: .semibold))
-                    Text(habit.isDone ? "Undo completion" : "Mark habit done")
-                        .font(.system(size: 16, weight: .semibold))
-                }
-                .foregroundStyle(AppTheme.textOnAccent)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 15)
-                .appGlassControl(cornerRadius: 18, tint: habit.isDone ? habit.color : AppTheme.accent)
+                Image(systemName: habit.isDone ? "checkmark.circle.fill" : "circle")
+                    .font(.system(size: 28, weight: .light))
+                    .foregroundStyle(habit.isDone ? AppTheme.accent : AppTheme.textSecondary)
+                    .frame(width: 44, height: 44)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(DropButtonStyle())
+            .accessibilityLabel(habit.isDone ? "Undo \(habit.title)" : "Complete \(habit.title)")
         }
-        .padding(20)
+        .padding(.vertical, 10)
+        .padding(.leading, 14)
+        .padding(.trailing, 6)
         .appGlassCard()
     }
 
-    private var streakBadge: some View {
-        HStack(spacing: 3) {
-            Image(systemName: "flame.fill")
-            Text(habit.streak == 1 ? "1 day" : "\(habit.streak) days")
-        }
-        .font(.system(size: 12, weight: .bold))
-        .foregroundStyle(.orange)
-        .padding(.horizontal, 8)
-        .padding(.vertical, 3)
-        .background(Color.orange.opacity(0.15), in: Capsule())
-    }
+    @State private var expanded = false
 
     private func locationBadge(_ anchor: LocationAnchor) -> some View {
         HStack(spacing: 4) {
