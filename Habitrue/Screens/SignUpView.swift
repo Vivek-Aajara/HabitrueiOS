@@ -50,7 +50,7 @@ struct SignUpView: View {
 
                         PrimaryButton(
                             title: "Register",
-                            isLoading: viewModel.isLoading,
+                            isLoading: viewModel.isLoading && !viewModel.isGoogleLoading,
                             isDisabled: !viewModel.isSignUpValid
                         ) {
                             viewModel.register(onSuccess: onRegisterSuccess)
@@ -60,11 +60,7 @@ struct SignUpView: View {
                     .appGlassCard()
 
                     OrDivider()
-
-                    HStack(spacing: 12) {
-                        SocialLoginButton(symbol: "g.circle.fill", label: "Google")
-                        SocialLoginButton(symbol: "f.circle.fill", label: "Facebook")
-                    }
+                    GoogleAccountButton(viewModel: viewModel, onSuccess: onRegisterSuccess)
 
                     Button(action: onLoginTapped) {
                         (Text("Already have an account? ")
@@ -81,6 +77,7 @@ struct SignUpView: View {
                 .padding(.top, 12)
             }
         }
+        .disabled(viewModel.isLoading)
         .background(AppTheme.appBackground)
         .scrollDismissesKeyboard(.interactively)
     }

@@ -3,9 +3,17 @@ import SwiftUI
 // Ex. Approach: the screen is keyed with .id(tab), so SwiftUI treats each tab as a new view
 // and plays the transition (fade + soft blur + slight scale) when the tab changes.
 struct MainTabView: View {
-    @StateObject private var viewModel = HomeViewModel()
+    @StateObject private var viewModel: HomeViewModel
     @State private var tab: AppTab = .habits
+    @Binding var pendingStats: Bool
+    @Environment(\.scenePhase) private var scenePhase
     var onLogout: () -> Void = {}
+
+    init(pendingStats: Binding<Bool>, isDemo: Bool = false, onLogout: @escaping () -> Void = {}) {
+        _pendingStats = pendingStats
+        _viewModel = StateObject(wrappedValue: HomeViewModel(isDemo: isDemo))
+        self.onLogout = onLogout
+    }
 
     private var selection: Binding<AppTab> {
         Binding(get: { tab }, set: { select($0) })
@@ -29,8 +37,35 @@ struct MainTabView: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             HabitTabBar(selected: selection) { viewModel.isPresentingNewHabit = true }
         }
+        .onChange(of: pendingStats, initial: true) { _, requested in
+            guard requested else { return }
+            viewModel.isPresentingNewHabit = false
+            viewModel.displayedMonth = Date()
+            viewModel.loadHabits()
+            select(.stats)
+            pendingStats = false
+        }
+        .onChange(of: viewModel.todayHabits.compactMap(\.locationAnchor), initial: true) { _, places in
+            guard viewModel.demo == nil else { return }
+            ArrivalReminders.shared.update(places)
+        }
+        .task(id: scenePhase) {
+            guard scenePhase == .active else { return }
+            if viewModel.demo != nil {
+                viewModel.loadHabits()
+                return
+            }
+            guard let uid = AuthService.shared.uid else { return }
+            ArrivalReminders.shared.update(viewModel.todayHabits.compactMap(\.locationAnchor))
+            await SyncService.shared.refresh()
+            guard !Task.isCancelled, AuthService.shared.uid == uid else { return }
+            viewModel.loadHabits()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in
+            viewModel.loadHabits()
+        }
         .sheet(isPresented: $viewModel.isPresentingNewHabit) {
-            AddHabitView { habit in viewModel.addHabit(habit) }
+            AddHabitView(demoPlaces: viewModel.demo?.places) { habit in viewModel.addHabit(habit) }
         }
     }
 
@@ -49,14 +84,21 @@ struct MainTabView: View {
         case .badges:
             AchievementsView(insights: viewModel.insights)
         case .settings:
-            NavigationStack {
-                SettingsView(
-                    insights: viewModel.insights,
-                    showsBackButton: false,
-                    onOpenStats: { select(.stats) },
-                    onOpenBadges: { select(.badges) },
-                    onLogout: onLogout
-                )
+            if viewModel.demo != nil {
+                DemoSettingsView(insights: viewModel.insights,
+                                 onStats: { select(.stats) },
+                                 onBadges: { select(.badges) },
+                                 onExit: onLogout)
+            } else {
+                NavigationStack {
+                    SettingsView(
+                        insights: viewModel.insights,
+                        showsBackButton: false,
+                        onOpenStats: { select(.stats) },
+                        onOpenBadges: { select(.badges) },
+                        onLogout: onLogout
+                    )
+                }
             }
         }
     }
@@ -70,5 +112,5 @@ private struct BlurFade: ViewModifier {
 }
 
 #Preview {
-    MainTabView()
+    MainTabView(pendingStats: .constant(false))
 }

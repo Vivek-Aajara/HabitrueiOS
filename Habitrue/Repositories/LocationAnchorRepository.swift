@@ -10,6 +10,7 @@ final class LocationAnchorRepository {
 
     func fetchAll() -> [LocationAnchor] {
         let request: NSFetchRequest<LocationAnchorEntity> = LocationAnchorEntity.fetchRequest()
+        request.predicate = NSPredicate(format: "habits.@count > 0")
         request.sortDescriptors = [NSSortDescriptor(keyPath: \LocationAnchorEntity.name, ascending: true)]
         return (try? context.fetch(request))?.map { $0.toModel() } ?? []
     }

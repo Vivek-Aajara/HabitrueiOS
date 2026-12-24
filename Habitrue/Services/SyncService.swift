@@ -57,9 +57,10 @@ final class SyncService {
     }
 
     /// Logout: flush queued writes (needs the auth token), sign out, then clear this device.
-    func endSession() async {
+    func endSession() async throws {
         await flushPendingWrites()
-        try? AuthService.shared.signOut()
+        try AuthService.shared.signOut()
+        StatsSnapshot.publish(nil)
         wipeLocalData()
         UserProfileStore.shared.reset()
         UserDefaults.standard.removeObject(forKey: lastUserKey)
@@ -71,6 +72,7 @@ final class SyncService {
     private func adoptLocalStore(for uid: String) {
         let defaults = UserDefaults.standard
         if let last = defaults.string(forKey: lastUserKey), last != uid {
+            StatsSnapshot.publish(nil)
             wipeLocalData()
             UserProfileStore.shared.reset()
         }
@@ -78,6 +80,7 @@ final class SyncService {
     }
 
     func wipeLocalData() {
+        ArrivalReminders.shared.reset()
         for name in ["HabitEntity", "DayProgressEntity", "LocationAnchorEntity"] {
             let request = NSFetchRequest<NSManagedObject>(entityName: name)
             for object in (try? context.fetch(request)) ?? [] {
@@ -178,7 +181,7 @@ final class SyncService {
     //   only local   -> push local (created offline, or before Firebase existed)
     //   only remote  -> create local
     private func pullHabits(uid: String) async {
-        guard let snapshot = try? await userDoc(uid).collection("habits").getDocuments() else { return }
+        guard let snapshot = try? await userDoc(uid).collection("habits").getDocuments(), self.uid == uid else { return }
 
         let request: NSFetchRequest<HabitEntity> = HabitEntity.fetchRequest()
         var localByID: [UUID: HabitEntity] = [:]
@@ -243,7 +246,7 @@ final class SyncService {
         if let since {
             query = query.whereField("day", isGreaterThanOrEqualTo: Timestamp(date: since))
         }
-        guard let snapshot = try? await query.getDocuments() else { return }
+        guard let snapshot = try? await query.getDocuments(), self.uid == uid else { return }
 
         let calendar = Calendar.current
         let request: NSFetchRequest<DayProgressEntity> = DayProgressEntity.fetchRequest()

@@ -7,7 +7,7 @@ struct SettingsView: View {
     var onOpenBadges: () -> Void = {}
     var onLogout: () -> Void = {}
 
-    @StateObject private var viewModel = SettingsViewModel()
+    @ObservedObject private var reminders = ArrivalReminders.shared
     @ObservedObject private var profile = UserProfileStore.shared
     @ObservedObject private var authService = AuthService.shared
     @AppStorage("isDarkModeEnabled") private var isDarkModeEnabled = false
@@ -24,18 +24,36 @@ struct SettingsView: View {
                 AppGlassEffectContainer(spacing: 24) {
                     VStack(spacing: 24) {
                         profileCard
+                        DemoButton()
 
                         SettingsSection(title: "ACCOUNT") {
                             SettingsRow(title: "Personal Information") { showPersonalInfo = true }
                             Divider().padding(.leading, 16)
-                            SettingsRow(title: "Security & Password") { showSecurity = true }
+                            if authService.googleOnly {
+                                InfoRow(title: "Sign-in method", value: "Google")
+                            } else {
+                                SettingsRow(title: "Security & Password") { showSecurity = true }
+                            }
                             Divider().padding(.leading, 16)
                             SettingsRow(title: "Achievements & Badges", action: onOpenBadges)
                             Divider().padding(.leading, 16)
                             SettingsRow(title: "Detailed Analytics", action: onOpenStats)
                         }
                         SettingsSection(title: "PREFERENCES") {
-                            SettingsToggleRow(title: "Push Notifications", isOn: $viewModel.pushNotificationsEnabled)
+                            Toggle("Arrival reminders", isOn: Binding(
+                                get: { reminders.enabled }, set: { reminders.setEnabled($0) }
+                            ))
+                            .tint(AppTheme.accent)
+                            .padding(16)
+                            .disabled(reminders.requesting)
+                            if let message = reminders.message {
+                                Text(message)
+                                    .font(.footnote)
+                                    .foregroundStyle(AppTheme.textSecondary)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .padding(.horizontal, 16)
+                                    .padding(.bottom, 12)
+                            }
                             Divider().padding(.leading, 16)
                             SettingsToggleRow(title: "Night Mode", isOn: $isDarkModeEnabled)
                         }

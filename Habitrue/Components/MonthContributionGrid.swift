@@ -7,6 +7,8 @@ struct MonthContributionGrid: View {
     var onPrevious: () -> Void = {}
     var onNext: () -> Void = {}
 
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var selectedDay: Date?
 
     private let calendar = Calendar.current
@@ -132,8 +134,8 @@ struct MonthContributionGrid: View {
             VStack(spacing: gap) {
                 ForEach(0..<7, id: \.self) { row in
                     Text(weekdaySymbols[row])
-                        .font(.system(size: 10, weight: .semibold, design: .rounded))
-                        .foregroundStyle(AppTheme.textSecondary.opacity(0.7))
+                        .font(.system(size: 12, weight: .semibold, design: .rounded))
+                        .foregroundStyle(AppTheme.textSecondary)
                         .frame(width: 14, height: cellSize)
                 }
             }
@@ -160,59 +162,73 @@ struct MonthContributionGrid: View {
             let value = ratio(day)
             let isToday = calendar.isDateInToday(day)
             let isFuture = calendar.startOfDay(for: day) > calendar.startOfDay(for: Date())
+            let colors = palette(for: value, isFuture: isFuture)
             let isSelected = activeSelection.map { calendar.isDate($0, inSameDayAs: day) } ?? false
 
-            Button {
-                withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
-                    selectedDay = isSelected ? nil : day
-                }
-            } label: {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .fill(fill(for: value, isFuture: isFuture))
+            let tile = ZStack {
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(colors.tile)
 
-                    Text("\(calendar.component(.day, from: day))")
-                        .font(.system(size: 11, weight: .semibold, design: .rounded))
-                        .foregroundStyle(textColor(for: value, isFuture: isFuture))
-                }
-                .frame(width: cellSize, height: cellSize)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .strokeBorder(borderColor(isToday: isToday, isSelected: isSelected), lineWidth: 2)
-                )
-                .scaleEffect(isSelected ? 1.1 : 1)
+                Text("\(calendar.component(.day, from: day))")
+                    .font(.system(size: 14, weight: .bold, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundStyle(colors.ink)
             }
-            .buttonStyle(.plain)
-            .disabled(isFuture)
+            .frame(width: cellSize, height: cellSize)
+            .overlay(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .strokeBorder(isSelected || isToday ? colors.ink : .clear,
+                                  style: StrokeStyle(lineWidth: isSelected ? 2.5 : 1.5,
+                                                     dash: isToday && !isSelected ? [3, 3] : []))
+            )
+            .scaleEffect(isSelected ? 1.1 : 1)
+
+            // A static date avoids the system's disabled-button dimming.
+            if isFuture {
+                tile.accessibilityLabel(day.formatted(date: .complete, time: .omitted))
+                    .accessibilityValue("Upcoming")
+            } else {
+                Button {
+                    withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
+                        selectedDay = isSelected ? nil : day
+                    }
+                } label: {
+                    tile
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(day.formatted(date: .complete, time: .omitted))
+                .accessibilityValue("\(Int((value * 100).rounded())) percent complete")
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
+            }
         } else {
             Color.clear.frame(width: cellSize, height: cellSize)
         }
     }
 
-    private func fill(for value: Double, isFuture: Bool) -> AnyShapeStyle {
-        if isFuture { return AnyShapeStyle(AppTheme.fieldBackground.opacity(0.35)) }
-        if value <= 0 { return AnyShapeStyle(AppTheme.fieldBackground) }
-        if value < 0.34 { return AnyShapeStyle(AppTheme.accent.opacity(0.30)) }
-        if value < 0.67 { return AnyShapeStyle(AppTheme.accent.opacity(0.55)) }
-        if value < 1.0 { return AnyShapeStyle(AppTheme.accent.opacity(0.80)) }
-        return AnyShapeStyle(
-            LinearGradient(
-                colors: [AppTheme.accent, AppTheme.accentSecondary],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-        )
-    }
-
-    private func textColor(for value: Double, isFuture: Bool) -> Color {
-        if isFuture { return AppTheme.textSecondary.opacity(0.4) }
-        return value >= 0.55 ? AppTheme.textOnAccent : AppTheme.textSecondary
-    }
-
-    private func borderColor(isToday: Bool, isSelected: Bool) -> Color {
-        if isSelected { return AppTheme.accent }
-        if isToday { return AppTheme.textPrimary.opacity(0.85) }
-        return .clear
+    // Keep each tile opaque so the glass underneath cannot change its contrast.
+    private func palette(for value: Double, isFuture: Bool) -> (tile: Color, ink: Color) {
+        let dark = scheme == .dark
+        if isFuture {
+            return dark ? (Color(hex: "302F27"), Color(hex: "B4AA99"))
+                        : (Color(hex: "FAF6F0"), Color(hex: "72695F"))
+        }
+        switch value {
+        case ...0:
+            return dark ? (Color(hex: "403E34"), Color(hex: "F7EDDB"))
+                        : (Color(hex: "EEE3D6"), AppTheme.velvet)
+        case ..<0.34:
+            return dark ? (Color(hex: "635139"), Color(hex: "FFFAEF"))
+                        : (Color(hex: "E6C9C4"), AppTheme.carbon)
+        case ..<0.67:
+            return dark ? (Color(hex: "B18D62"), AppTheme.carbon)
+                        : (Color(hex: "C28F94"), AppTheme.carbon)
+        case ..<1:
+            return dark ? (Color(hex: "D9AF7E"), AppTheme.carbon)
+                        : (Color(hex: "814658"), Color.white)
+        default:
+            return dark ? (AppTheme.almond, AppTheme.carbon)
+                        : (AppTheme.plum, Color.white)
+        }
     }
 
     // MARK: - Footer
@@ -223,11 +239,14 @@ struct MonthContributionGrid: View {
             .foregroundStyle(AppTheme.textSecondary)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 10)
-            .appGlassControl(cornerRadius: 14, tint: AppTheme.fieldBackground, isInteractive: false)
+            .background(AppTheme.fieldBackground, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 
     private var statsRow: some View {
-        HStack(spacing: 10) {
+        let layout = typeSize >= .xxLarge
+            ? AnyLayout(VStackLayout(spacing: 8))
+            : AnyLayout(HStackLayout(spacing: 9))
+        return layout {
             statTile(value: activeDays, label: "Active days", symbol: "calendar")
             statTile(value: perfectDays, label: "Perfect days", symbol: "star.fill")
             statTile(value: bestRun, label: "Best run", symbol: "flame.fill")
@@ -235,36 +254,52 @@ struct MonthContributionGrid: View {
     }
 
     private func statTile(value: Int, label: String, symbol: String) -> some View {
-        VStack(spacing: 4) {
+        let layout = typeSize >= .xxLarge
+            ? AnyLayout(HStackLayout(spacing: 12))
+            : AnyLayout(VStackLayout(spacing: 6))
+        let tile = RoundedRectangle(cornerRadius: 18, style: .continuous)
+        return layout {
             Image(systemName: symbol)
-                .font(.system(size: 13, weight: .bold))
+                .font(.subheadline.weight(.semibold))
                 .foregroundStyle(AppTheme.accent)
+                .frame(width: 32, height: 32)
+                .background(AppTheme.accent.opacity(0.12), in: Circle())
+                .accessibilityHidden(true)
             Text("\(value)")
-                .font(.system(size: 20, weight: .bold, design: .rounded))
+                .font(.system(.title2, design: .rounded, weight: .bold))
+                .monospacedDigit()
                 .foregroundStyle(AppTheme.textPrimary)
+                .contentTransition(.numericText())
             Text(label)
-                .font(.system(size: 11))
-                .foregroundStyle(AppTheme.textSecondary)
+                .font(.caption.weight(.medium))
+                .foregroundStyle(AppTheme.textPrimary)
+                .multilineTextAlignment(.center)
+                .lineLimit(typeSize >= .xxLarge ? nil : 1)
+                .minimumScaleFactor(0.8)
         }
-        .frame(maxWidth: .infinity)
         .padding(.vertical, 12)
-        .appGlassControl(cornerRadius: 14, tint: AppTheme.fieldBackground, isInteractive: false)
+        .padding(.horizontal, 4)
+        .frame(maxWidth: .infinity)
+        .background(AppTheme.fieldBackground, in: tile)
+        .overlay(tile.strokeBorder(AppTheme.divider, lineWidth: 0.6))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(label)
+        .accessibilityValue(String(value))
     }
 
     private var legend: some View {
         HStack(spacing: 5) {
-            Spacer()
             Text("Less")
                 .font(.system(size: 11))
-                .foregroundStyle(AppTheme.textSecondary.opacity(0.7))
+                .foregroundStyle(AppTheme.textSecondary)
             ForEach([0.0, 0.2, 0.5, 0.8, 1.0], id: \.self) { value in
                 RoundedRectangle(cornerRadius: 4, style: .continuous)
-                    .fill(fill(for: value, isFuture: false))
+                    .fill(palette(for: value, isFuture: false).tile)
                     .frame(width: 13, height: 13)
             }
             Text("More")
                 .font(.system(size: 11))
-                .foregroundStyle(AppTheme.textSecondary.opacity(0.7))
+                .foregroundStyle(AppTheme.textSecondary)
         }
     }
 }

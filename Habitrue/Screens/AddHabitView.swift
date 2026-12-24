@@ -3,7 +3,9 @@ import SwiftUI
 struct AddHabitView: View {
     @StateObject private var viewModel = AddHabitViewModel()
     @Environment(\.dismiss) private var dismiss
-    var onSave: (Habit) -> Void
+    @State private var showSaveError = false
+    var demoPlaces: [LocationAnchor]? = nil
+    var onSave: (Habit) -> Bool
 
     var body: some View {
         NavigationStack {
@@ -37,15 +39,20 @@ struct AddHabitView: View {
                             FormSectionLabel(title: "WHY IT MATTERS")
                             HabitNoteEditor(text: $viewModel.note)
                         }
-                        SettingsToggleRow(title: "Add location anchor", isOn: $viewModel.hasLocationAnchor)
-                            .appGlassCard(cornerRadius: 16)
+                        LocationFieldRow(anchor: $viewModel.locationAnchor, demoPlaces: demoPlaces)
                     }
                     .padding(AppTheme.padding)
                 }
             }
             .background(AppTheme.appBackground)
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle("New Habit")
             .navigationBarTitleDisplayMode(.inline)
+            .alert("Couldn’t save the habit", isPresented: $showSaveError) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text("Your details are still here. Check device storage and try again.")
+            }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
@@ -53,8 +60,11 @@ struct AddHabitView: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
-                        onSave(viewModel.buildHabit())
-                        dismiss()
+                        if onSave(viewModel.buildHabit()) {
+                            dismiss()
+                        } else {
+                            showSaveError = true
+                        }
                     }
                     .disabled(!viewModel.isValid)
                     .foregroundStyle(viewModel.isValid ? AppTheme.accent : AppTheme.textSecondary)
@@ -104,5 +114,5 @@ private struct HabitNoteEditor: View {
 }
 
 #Preview {
-    AddHabitView(onSave: { _ in })
+    AddHabitView(onSave: { _ in true })
 }

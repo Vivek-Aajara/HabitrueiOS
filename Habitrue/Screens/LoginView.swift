@@ -52,7 +52,7 @@ struct LoginView: View {
 
                         PrimaryButton(
                             title: "Sign in",
-                            isLoading: viewModel.isLoading,
+                            isLoading: viewModel.isLoading && !viewModel.isGoogleLoading,
                             isDisabled: !viewModel.isLoginValid
                         )
                         {
@@ -69,7 +69,10 @@ struct LoginView: View {
                     .padding(20)
                     .appGlassCard()
 
-                    Spacer(minLength: 30)
+                    OrDivider()
+                    GoogleAccountButton(viewModel: viewModel, onSuccess: onLoginSuccess)
+
+                    DemoButton()
 
                     Button(action: onSignUpTapped) {
                         (Text("Don't have an account? ")
@@ -85,6 +88,7 @@ struct LoginView: View {
                 .padding(.top, 12)
             }
         }
+        .disabled(viewModel.isLoading)
         .background(AppTheme.appBackground)
         .scrollDismissesKeyboard(.interactively)
     }

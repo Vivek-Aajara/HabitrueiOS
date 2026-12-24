@@ -15,7 +15,7 @@ struct AboutHabitrueView: View {
                             .frame(width: 88, height: 88)
                             .appGlassCircle(tint: AppTheme.accent, isInteractive: false)
 
-                        Text("Habitue")
+                        Text("Habitrue")
                             .font(.system(size: 24, weight: .bold))
                             .foregroundStyle(AppTheme.textPrimary)
 
@@ -26,14 +26,14 @@ struct AboutHabitrueView: View {
                     .frame(maxWidth: .infinity)
                     .padding(.top, 12)
 
-                    Text("Habitue ties your habits to the places they actually happen. Arrive at the gym and \"Work Out\" surfaces automatically; get home and \"Read for 30 minutes\" is waiting — no generic time-based reminders to ignore.")
+                    Text("Habitrue brings nearby habits to the top of Today. Save a place for a habit, then turn on arrival reminders in Settings if you’d like a nudge when you get there.")
                         .font(.system(size: 15))
                         .foregroundStyle(AppTheme.textSecondary)
                         .multilineTextAlignment(.center)
                         .padding(.horizontal, 8)
 
                     SettingsSection(title: "MORE") {
-                        SettingsRow(title: "Rate Habitue", action: {})
+                        SettingsRow(title: "Rate Habitrue", action: {})
                         Divider().padding(.leading, 16)
                         SettingsRow(title: "Privacy Policy", action: {})
                         Divider().padding(.leading, 16)

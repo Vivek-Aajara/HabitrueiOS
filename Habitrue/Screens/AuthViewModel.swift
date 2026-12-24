@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 
 @MainActor
@@ -14,6 +15,8 @@ final class AuthViewModel: ObservableObject {
     @Published var isSignUpPasswordRevealed = false
 
     @Published var isLoading = false
+    @Published private(set) var isGoogleLoading = false
+    @Published private(set) var googleError: String?
     @Published var errorMessage: String?
     @Published var infoMessage: String?
 
@@ -31,7 +34,47 @@ final class AuthViewModel: ObservableObject {
             && signUpEmail.contains("@") && signUpPassword.count >= 6
     }
 
+    func loginWithGoogle(onSuccess: @escaping () -> Void) {
+        guard !isLoading else { return }
+        errorMessage = nil
+        infoMessage = nil
+        googleError = nil
+        isLoading = true
+        isGoogleLoading = true
+        Task {
+            defer {
+                isGoogleLoading = false
+                isLoading = false
+            }
+            do {
+                let identity = try await auth.signInWithGoogle()
+                await sync.startSession(uid: identity.uid)
+                guard auth.uid == identity.uid else { return }
+                if profile.firstName.isEmpty && profile.lastName.isEmpty {
+                    profile.firstName = identity.firstName
+                    profile.lastName = identity.lastName
+                }
+                if profile.email.isEmpty { profile.email = identity.email }
+                if identity.isNew { sync.pushProfile(profile) }
+                loginPassword = ""
+                signUpPassword = ""
+                onSuccess()
+            } catch is CancellationError {
+                // The user can immediately choose a different sign-in method.
+            } catch {
+                let code = (error as NSError).code
+                if code == 17004 || code == 17009 || code == 17011 {
+                    googleError = "Firebase could not verify your Google sign-in. Try again."
+                } else {
+                    googleError = AuthService.message(for: error)
+                }
+            }
+        }
+    }
+
     func login(onSuccess: @escaping () -> Void) {
+        guard !isLoading else { return }
+        googleError = nil
         guard isLoginValid else {
             errorMessage = "Enter a valid email and a password of 6+ characters."
             return
@@ -58,6 +101,8 @@ final class AuthViewModel: ObservableObject {
     }
 
     func register(onSuccess: @escaping () -> Void) {
+        guard !isLoading else { return }
+        googleError = nil
         guard isSignUpValid else {
             errorMessage = "Fill every field with a valid email and 6+ char password."
             return
@@ -90,6 +135,8 @@ final class AuthViewModel: ObservableObject {
     }
 
     func sendPasswordReset() {
+        guard !isLoading else { return }
+        googleError = nil
         let email = loginEmail.trimmingCharacters(in: .whitespacesAndNewlines)
         guard email.contains("@") else {
             infoMessage = nil
@@ -97,7 +144,9 @@ final class AuthViewModel: ObservableObject {
             return
         }
         errorMessage = nil
+        isLoading = true
         Task {
+            defer { isLoading = false }
             do {
                 try await auth.sendPasswordReset(email: email)
                 infoMessage = "If an account exists for \(email), a reset link is on its way."

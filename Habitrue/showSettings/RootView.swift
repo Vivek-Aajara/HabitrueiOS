@@ -1,4 +1,5 @@
 import SwiftUI
+import GoogleSignIn
 
 enum AppRoute {
     case splash
@@ -8,6 +9,9 @@ enum AppRoute {
 }
 
 struct RootView: View {
+    @State private var signingOut = false
+    @State private var showLogoutError = false
+    @State private var pendingStats = false
     @State private var route: AppRoute = .splash
     @StateObject private var authViewModel = AuthViewModel()
     @ObservedObject private var authService = AuthService.shared
@@ -34,22 +38,47 @@ struct RootView: View {
                 )
                 .transition(.opacity)
             case .home:
-                MainTabView(onLogout: logout)
+                MainTabView(pendingStats: $pendingStats, onLogout: logout)
                     .transition(.opacity)
+            }
+        }
+        .disabled(signingOut)
+        .alert("Couldn’t log out", isPresented: $showLogoutError) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Your account is still signed in. Please try again.")
+        }
+        .onOpenURL { url in
+            if StatsSnapshot.matches(url) {
+                // Keep the route through splash and any required authentication.
+                pendingStats = true
+            } else {
+                _ = GIDSignIn.sharedInstance.handle(url)
             }
         }
         .preferredColorScheme(isDarkModeEnabled ? .dark : .light)
         .tint(AppTheme.accent)
         .animation(.easeInOut(duration: 0.25), value: isDarkModeEnabled)
-        .onChange(of: authService.isSignedIn) { _, signedIn in
-            if !signedIn && route == .home { route = .login }
+        .onChange(of: authService.isSignedIn, initial: true) { _, signedIn in
+            if !signedIn {
+                ArrivalReminders.shared.reset()
+                StatsSnapshot.publish(nil)
+                if route == .home { route = .login }
+            }
         }
     }
 
     private func logout() {
+        guard !signingOut else { return }
+        signingOut = true
         Task {
-            await SyncService.shared.endSession()
-            route = .login
+            defer { signingOut = false }
+            do {
+                try await SyncService.shared.endSession()
+                route = .login
+            } catch {
+                showLogoutError = true
+            }
         }
     }
 }

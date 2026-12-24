@@ -2,12 +2,12 @@ import SwiftUI
 import MapKit
 import UIKit
 
-// Worked example: "center pin" picking. The pin is a plain Image stacked over the Map
-// in a ZStack and never moves; the map moves under it, and we read the camera center.
 struct LocationPickerView: View {
     @StateObject private var viewModel: LocationPickerViewModel
-    @ObservedObject private var locationManager = LocationManager.shared
+    @StateObject private var location = LocationManager()
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
+    @FocusState private var searching: Bool
     let onSelect: (LocationAnchor) -> Void
 
     init(editing anchor: LocationAnchor? = nil, onSelect: @escaping (LocationAnchor) -> Void) {
@@ -16,182 +16,241 @@ struct LocationPickerView: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            ScreenHeaderBar(title: "Pick a place") { dismiss() }
-
-            mapSection
-
-            controlPanel
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    searchBar
+                    if let message = viewModel.searchMessage {
+                        Text(message).font(.footnote).foregroundStyle(AppTheme.textSecondary)
+                    }
+                    if !viewModel.results.isEmpty { results }
+                    map
+                    locationAction
+                    if !viewModel.savedAnchors.isEmpty { savedPlaces }
+                    placeDetails
+                    Text("Saved on this device until logout. Nearby habits move to the top of Today.")
+                        .font(.footnote)
+                        .foregroundStyle(AppTheme.textSecondary)
+                }
+                .padding(AppTheme.padding)
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .background(AppTheme.appBackground)
+            .navigationTitle("Location anchor")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+            }
+            .safeAreaInset(edge: .bottom) {
+                PrimaryButton(title: "Use this place",
+                              isDisabled: !viewModel.canSave || location.isLocating || viewModel.isSearching) {
+                    guard let anchor = viewModel.makeAnchor() else { return }
+                    onSelect(anchor)
+                    dismiss()
+                }
+                .padding(.horizontal, AppTheme.padding)
+                .padding(.vertical, 10)
+                .background(AppTheme.background)
+            }
         }
-        .background(AppTheme.appBackground)
-        .onAppear { viewModel.onAppear() }
-        .onChange(of: locationManager.permission) { _, newValue in
-            if newValue.isAuthorized { viewModel.locate() }
+        .tint(AppTheme.accent)
+        .onChange(of: location.currentLocation) { _, fix in
+            if let fix { viewModel.placePin(at: fix.coordinate) }
         }
-        .onChange(of: locationManager.currentLocation) { _, newValue in
-            if let newValue { viewModel.didReceive(newValue) }
+        .onDisappear {
+            viewModel.cancelSearch()
+            location.stop()
         }
     }
 
-    // MARK: - Map
+    private var searchBar: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "magnifyingglass").foregroundStyle(AppTheme.textSecondary)
+            TextField("Search a place or address", text: $viewModel.query)
+                .focused($searching)
+                .submitLabel(.search)
+                .onSubmit { runSearch() }
+                .onChange(of: viewModel.query) { _, _ in viewModel.cancelSearch() }
+            if !viewModel.query.isEmpty {
+                Button { viewModel.query = "" } label: {
+                    Image(systemName: "xmark.circle.fill").foregroundStyle(AppTheme.textSecondary)
+                        .frame(minWidth: 30, minHeight: 44)
+                }
+                .accessibilityLabel("Clear search")
+            }
+            if viewModel.isSearching {
+                ProgressView()
+            } else {
+                Button(action: runSearch) {
+                    Image(systemName: "arrow.right.circle.fill").font(.title2)
+                        .frame(width: 44, height: 44)
+                }
+                .accessibilityLabel("Search places")
+                .disabled(viewModel.query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+        }
+        .padding(.leading, 14)
+        .padding(.trailing, 6)
+        .frame(minHeight: 50)
+        .background(AppTheme.cardLight, in: RoundedRectangle(cornerRadius: 16))
+    }
 
-    private var mapSection: some View {
+    private func runSearch() {
+        searching = false
+        location.stop()
+        viewModel.searchPlaces()
+    }
+
+    private var results: some View {
+        VStack(spacing: 0) {
+            ForEach(Array(viewModel.results.enumerated()), id: \.offset) { _, item in
+                Button {
+                    location.stop()
+                    viewModel.select(item)
+                } label: {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(item.name ?? "Select place").font(.subheadline.bold())
+                            .foregroundStyle(AppTheme.textPrimary)
+                        Text(item.placemark.title ?? "").font(.caption)
+                            .foregroundStyle(AppTheme.textSecondary)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(12)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .appGlassCard(cornerRadius: 18)
+    }
+
+    private var map: some View {
         ZStack {
-            Map(position: $viewModel.cameraPosition) {
-                UserAnnotation()
-
+            Map(position: $viewModel.cameraPosition, interactionModes: [.pan, .zoom]) {
                 if viewModel.hasChosenPoint {
                     MapCircle(center: viewModel.center, radius: viewModel.radius)
-                        .foregroundStyle(AppTheme.accent.opacity(0.18))
-                        .stroke(AppTheme.accent, lineWidth: 2)
+                        .foregroundStyle(AppTheme.plum.opacity(0.16))
+                        .stroke(AppTheme.plum, lineWidth: 2)
                 }
-            }
-            .mapControls {
-                MapUserLocationButton()
-                MapCompass()
             }
             .onMapCameraChange(frequency: .continuous) { context in
-                viewModel.cameraMoved(center: context.region.center, distance: context.camera.distance)
+                guard viewModel.cameraPosition.positionedByUser else { return }
+                if location.isLocating { location.stop() }
+                if !viewModel.query.isEmpty { viewModel.query = "" }
+                viewModel.cameraMoved(center: context.camera.centerCoordinate,
+                                      distance: context.camera.distance)
             }
-
-            Image(systemName: "mappin")
-                .font(.system(size: 30, weight: .bold))
-                .foregroundStyle(AppTheme.accent)
-                .shadow(radius: 3)
-                .offset(y: -15)
+            Image(systemName: "mappin.circle.fill")
+                .font(.system(size: 34))
+                .foregroundStyle(AppTheme.plum, Color.white)
+                .shadow(radius: 3, y: 2)
+                .offset(y: -17)
                 .allowsHitTesting(false)
-
-            if !viewModel.hasChosenPoint {
-                VStack {
-                    Spacer()
-                    Text("Zoom in and move the map to place the pin")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(AppTheme.textPrimary)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 8)
-                        .appGlassControl(cornerRadius: 14, tint: AppTheme.fieldBackground, isInteractive: false)
-                        .padding(.bottom, 12)
-                }
-                .allowsHitTesting(false)
-            }
+                .accessibilityHidden(true)
         }
-        .frame(maxHeight: .infinity)
+        .frame(height: 236)
+        .clipShape(RoundedRectangle(cornerRadius: 20))
+        .overlay(alignment: .bottom) {
+            Text(viewModel.hasChosenPoint ? "Move the map to adjust" : "Search or zoom in to place the pin")
+                .font(.caption.weight(.medium))
+                .foregroundStyle(AppTheme.textPrimary)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 7)
+                .background(AppTheme.cardLight, in: Capsule())
+                .padding(10)
+                .allowsHitTesting(false)
+        }
     }
 
-    // MARK: - Controls
-
-    private var controlPanel: some View {
-        VStack(spacing: 14) {
-            permissionBanner
-
-            if !viewModel.savedAnchors.isEmpty {
-                savedPlaces
-            }
-
-            AuthTextField(icon: "mappin.and.ellipse", placeholder: "Place name", text: $viewModel.name)
-
-            HStack(spacing: 8) {
-                ForEach(viewModel.quickNames, id: \.self) { quick in
-                    chip(title: quick, isSelected: viewModel.name == quick) {
-                        viewModel.name = quick
-                    }
+    @ViewBuilder private var locationAction: some View {
+        if location.permission == .denied || location.permission == .restricted {
+            Text("Location access is off. Search or move the map to choose a place.")
+                .font(.footnote).foregroundStyle(AppTheme.textSecondary)
+            if location.permission == .denied {
+                Button("Open Settings") {
+                    if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                 }
-                Spacer()
             }
-
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Arrival radius · \(Int(viewModel.radius)) m")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(AppTheme.textSecondary)
-                Slider(value: $viewModel.radius, in: 50...500, step: 10)
-                    .tint(AppTheme.accent)
+        } else {
+            Button {
+                searching = false
+                viewModel.cancelSearch()
+                location.locateOnce()
+            } label: {
+                Label(location.isLocating ? "Locating…" : "Use current location", systemImage: "location.fill")
+                    .font(.subheadline.bold())
+                    .frame(minHeight: 44)
             }
-
-            PrimaryButton(title: "Save place") {
-                onSelect(viewModel.makeAnchor())
-                dismiss()
+            .disabled(location.isLocating)
+            if location.failed || location.reducedAccuracy {
+                Text(location.failed ? "Couldn’t get your location. Retry or choose a point manually."
+                     : "Location is approximate. Adjust the pin or enable Precise Location in Settings.")
+                    .font(.footnote).foregroundStyle(AppTheme.textSecondary)
             }
-            .disabled(!viewModel.canSave)
-            .opacity(viewModel.canSave ? 1 : 0.5)
         }
-        .padding(AppTheme.padding)
-        .background(AppTheme.appBackground)
     }
 
     private var savedPlaces: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(viewModel.savedAnchors) { anchor in
-                    chip(title: "📍 \(anchor.name)", isSelected: false) {
-                        onSelect(anchor)
-                        dismiss()
+        VStack(alignment: .leading, spacing: 8) {
+            FormSectionLabel(title: "SAVED PLACES")
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack {
+                    ForEach(viewModel.savedAnchors) { anchor in
+                        Button {
+                            location.stop()
+                            viewModel.reuse(anchor)
+                        } label: {
+                            Label(anchor.name, systemImage: "mappin")
+                                .font(.subheadline.weight(.medium))
+                                .padding(.horizontal, 14)
+                                .frame(minHeight: 44)
+                                .background(AppTheme.fieldBackground, in: Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(AppTheme.textPrimary)
                     }
                 }
             }
         }
     }
 
-    @ViewBuilder
-    private var permissionBanner: some View {
-        switch locationManager.permission {
-        case .notDetermined:
-            banner(
-                icon: "location.fill",
-                text: "Allow location to jump to where you are.",
-                button: "Allow"
-            ) { locationManager.requestPermission() }
-        case .denied, .restricted:
-            banner(
-                icon: "location.slash.fill",
-                text: "Location is off. Move the map manually or enable it in Settings.",
-                button: "Settings"
-            ) { openSettings() }
-        case .whenInUse, .always:
-            EmptyView()
-        }
-    }
-
-    // MARK: - Helpers
-
-    private func banner(icon: String, text: String, button: String, action: @escaping () -> Void) -> some View {
-        HStack(spacing: 10) {
-            Image(systemName: icon)
-                .foregroundStyle(AppTheme.accent)
-            Text(text)
-                .font(.system(size: 13))
-                .foregroundStyle(AppTheme.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 4)
-            Button(action: action) {
-                Text(button)
-                    .font(.system(size: 13, weight: .bold))
-                    .foregroundStyle(AppTheme.textOnAccent)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 7)
-                    .appGlassControl(cornerRadius: 12, tint: AppTheme.accent)
+    private var placeDetails: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            FormSectionLabel(title: "PLACE NAME")
+            TextField("Name this place", text: $viewModel.name)
+                .textInputAutocapitalization(.words)
+                .padding(14)
+                .background(AppTheme.fieldBackground, in: RoundedRectangle(cornerRadius: 12))
+            HStack {
+                ForEach(viewModel.quickNames, id: \.self) { quick in
+                    let selected = viewModel.name == quick
+                    Button {
+                        viewModel.name = quick
+                    } label: {
+                        Text(quick)
+                            .font(.subheadline.weight(.medium))
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                            .foregroundStyle(selected ? AppTheme.onSolid : AppTheme.textPrimary)
+                            .background(selected ? AppTheme.accent : AppTheme.fieldBackground, in: Capsule())
+                            .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                }
             }
-            .buttonStyle(.plain)
+            HStack {
+                Text("Arrival radius")
+                Spacer()
+                Text("\(Int(viewModel.radius)) m").monospacedDigit()
+            }
+            .font(.subheadline.bold())
+            Slider(value: $viewModel.radius, in: 50...500, step: 10)
+                .accessibilityLabel("Arrival radius")
+                .accessibilityValue("\(Int(viewModel.radius)) metres")
         }
-        .padding(12)
-        .appGlassCard(cornerRadius: 16)
-    }
-
-    private func chip(title: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title)
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(isSelected ? AppTheme.textOnAccent : AppTheme.textPrimary)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 7)
-                .background(isSelected ? AppTheme.accent : AppTheme.fieldBackground, in: Capsule())
-        }
-        .buttonStyle(.plain)
-    }
-
-    private func openSettings() {
-        if let url = URL(string: UIApplication.openSettingsURLString) {
-            UIApplication.shared.open(url)
-        }
+        .foregroundStyle(AppTheme.textPrimary)
+        .padding(14)
+        .appGlassCard(cornerRadius: 18)
     }
 }
 

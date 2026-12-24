@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct ProfileView: View {
-    @ObservedObject var profile: UserProfileStore
+    let avatarEmoji: String
     let insights: Insights
     var onOpenSettings: () -> Void = {}
 
@@ -35,7 +35,7 @@ struct ProfileView: View {
 
     private var avatarCard: some View {
         VStack(spacing: 12) {
-            Text(profile.avatarEmoji)
+            Text(avatarEmoji)
                 .font(.system(size: 52))
                 .frame(width: 96, height: 96)
                 .background(AppTheme.fieldBackground.opacity(0.5), in: Circle())
@@ -94,5 +94,5 @@ struct ProfileView: View {
 }
 
 #Preview {
-    ProfileView(profile: .shared, insights: HomeViewModel().insights)
+    ProfileView(avatarEmoji: DemoStore.avatar, insights: HomeViewModel(isDemo: true).insights)
 }

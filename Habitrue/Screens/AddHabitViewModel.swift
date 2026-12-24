@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 
 @MainActor
@@ -7,7 +8,7 @@ final class AddHabitViewModel: ObservableObject {
     @Published var frequency: HabitFrequency = .daily
     @Published var icon = "🎯"
     @Published var color: Color = Color(hex: AppTheme.habitPalette[0])
-    @Published var hasLocationAnchor = false
+    @Published var locationAnchor: LocationAnchor?
 
     var isValid: Bool { !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
@@ -21,7 +22,8 @@ final class AddHabitViewModel: ObservableObject {
             emoji: icon,
             prompt: trimmedNote.isEmpty ? "Complete \(trimmedName) today to keep your streak alive." : trimmedNote,
             frequency: frequency,
-            color: color
+            color: color,
+            locationAnchor: locationAnchor
         )
     }
 }

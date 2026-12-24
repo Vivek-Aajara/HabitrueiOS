@@ -1,9 +1,12 @@
+import Combine
 import Foundation
 
 @MainActor
 final class HomeViewModel: ObservableObject {
-    private let repository: HabitRepository
-    private let dayProgressRepository: DayProgressRepository
+    private let repository: any HabitStorage
+    private let dayProgressRepository: any ProgressStorage
+    let demo: DemoStore?
+    @Published var simulatedPlace: LocationAnchor?
     private let calendar = Calendar.current
 
     @Published var isPresentingNewHabit = false
@@ -14,9 +17,18 @@ final class HomeViewModel: ObservableObject {
 
     let userTagline = "Keep your streak alive"
 
-    init(repository: HabitRepository? = nil, dayProgressRepository: DayProgressRepository? = nil) {
-        self.repository = repository ?? HabitRepository()
-        self.dayProgressRepository = dayProgressRepository ?? DayProgressRepository()
+    init(repository: HabitRepository? = nil, dayProgressRepository: DayProgressRepository? = nil,
+         isDemo: Bool = false) {
+        if isDemo {
+            let store = DemoStore()
+            demo = store
+            self.repository = store
+            self.dayProgressRepository = store
+        } else {
+            demo = nil
+            self.repository = repository ?? HabitRepository()
+            self.dayProgressRepository = dayProgressRepository ?? DayProgressRepository()
+        }
         loadHabits()
     }
 
@@ -27,7 +39,7 @@ final class HomeViewModel: ObservableObject {
     }
 
     var insights: Insights {
-        Insights(habits: todayHabits, stats: allStats, persistedUnlocked: AchievementStore.shared.unlocked)
+        Insights(habits: todayHabits, stats: allStats, persistedUnlocked: demo?.badges ?? AchievementStore.shared.unlocked)
     }
 
     var completedHabitCount: Int {
@@ -53,16 +65,31 @@ final class HomeViewModel: ObservableObject {
 
     func toggleDone(_ habit: Habit) {
         guard let index = todayHabits.firstIndex(where: { $0.id == habit.id }) else { return }
-        todayHabits[index].toggleToday()
-        repository.save(todayHabits[index])
+        var updated = todayHabits[index]
+        updated.toggleToday()
+        guard repository.save(updated) else { return }
+        todayHabits[index] = updated
         recordTodayAndRefresh()
     }
 
-    func addHabit(_ habit: Habit) {
-        repository.save(habit)
+    func addHabit(_ habit: Habit) -> Bool {
+        guard repository.save(habit) else { return false }
         todayHabits.append(habit)
         recordTodayAndRefresh()
+        return true
     }
+
+    func setLocation(_ anchor: LocationAnchor?, for id: UUID) {
+        guard let index = todayHabits.firstIndex(where: { $0.id == id }) else { return }
+        do {
+            try repository.setLocation(anchor, for: id)
+            todayHabits[index].locationAnchor = anchor
+        } catch {
+            locationSaveFailed = true
+        }
+    }
+
+    @Published var locationSaveFailed = false
 
     func deleteHabit(_ habit: Habit) {
         repository.delete(habit)
@@ -82,7 +109,21 @@ final class HomeViewModel: ObservableObject {
     private func recordTodayAndRefresh() {
         dayProgressRepository.recordToday(completed: completedHabitCount, total: todayHabits.count)
         allStats = dayProgressRepository.fetchAllStats()
+        if let demo {
+            let earned = insights.earnedIDs
+            demo.badges.formUnion(earned)
+            refreshMonth()
+            return
+        }
         AchievementStore.shared.record(insights.earnedIDs)
+        if AuthService.shared.isSignedIn {
+            let summary = insights
+            StatsSnapshot.publish(StatsSnapshot(
+                day: calendar.startOfDay(for: Date()), completed: summary.completedToday,
+                total: summary.habitCount, streak: summary.bestStreak,
+                weeklyCompleted: summary.weeklyCompleted, weeklyTotal: summary.weeklyTotal
+            ))
+        }
         refreshMonth()
     }
 

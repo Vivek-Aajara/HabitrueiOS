@@ -3,7 +3,13 @@ import UIKit
 
 struct HomeView: View {
     @ObservedObject var viewModel: HomeViewModel
-    @ObservedObject private var profile = UserProfileStore.shared
+    private var avatar: String {
+        viewModel.demo == nil ? UserProfileStore.shared.avatarEmoji : DemoStore.avatar
+    }
+    @StateObject private var location = LocationManager()
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.openURL) private var openURL
+    @State private var editingPlace: Habit?
     @State private var isProfilePresented = false
     @State private var habitPendingDelete: Habit?
 
@@ -13,11 +19,67 @@ struct HomeView: View {
 
     private var insights: Insights { viewModel.insights }
 
+    private var hasAnchors: Bool {
+        viewModel.todayHabits.contains { $0.locationAnchor != nil }
+    }
+
+    private var shouldFollow: Bool {
+        viewModel.demo == nil && scenePhase == .active && hasAnchors && location.permission.isAuthorized
+            && !location.reducedAccuracy && editingPlace == nil && !isProfilePresented
+            && !viewModel.isPresentingNewHabit
+    }
+
+    private func isNearby(_ habit: Habit) -> Bool {
+        if viewModel.demo != nil {
+            guard let place = viewModel.simulatedPlace else { return false }
+            return habit.locationAnchor?.id == place.id
+        }
+        return habit.locationAnchor?.contains(location.currentLocation) == true
+    }
+
+    private var orderedHabits: [Habit] {
+        let habits = viewModel.todayHabits
+        guard viewModel.simulatedPlace != nil || location.currentLocation != nil else { return habits }
+        var nearby: [Habit] = []
+        var rest: [Habit] = []
+        for habit in habits {
+            if !habit.isDone && isNearby(habit) { nearby.append(habit) }
+            else { rest.append(habit) }
+        }
+        return nearby + rest
+    }
+
+    @ViewBuilder private var locationHint: some View {
+        if let demo = viewModel.demo {
+            DemoPlaceMenu(places: demo.places, selection: $viewModel.simulatedPlace)
+        } else if hasAnchors && (!location.permission.isAuthorized || location.reducedAccuracy) {
+            Button {
+                if location.permission == .notDetermined {
+                    location.requestPermission()
+                } else if let url = URL(string: UIApplication.openSettingsURLString) {
+                    openURL(url)
+                }
+            } label: {
+                Label(location.reducedAccuracy && location.permission.isAuthorized
+                      ? "Enable Precise Location for nearby habits"
+                      : "Enable location to show nearby habits first",
+                      systemImage: "location.circle")
+                    .font(.footnote.weight(.medium))
+                    .foregroundStyle(AppTheme.accent)
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            }
+            .buttonStyle(.plain)
+        } else if hasAnchors && location.failed {
+            Text("Location unavailable. You can still check in manually.")
+                .font(.footnote).foregroundStyle(AppTheme.textSecondary)
+        }
+    }
+
     var body: some View {
         ScrollView {
             AppGlassEffectContainer(spacing: AppTheme.spacing) {
                 VStack(spacing: 11) {
-                    HomeHeaderView(title: "Today", dateText: viewModel.todayText, avatarEmoji: profile.avatarEmoji) {
+                    HomeHeaderView(title: "Today", dateText: viewModel.todayText, avatarEmoji: avatar) {
                         isProfilePresented = true
                     }
 
@@ -30,9 +92,13 @@ struct HomeView: View {
                     if viewModel.todayHabits.isEmpty {
                         EmptyHabitsView()
                     } else {
-                        ForEach(viewModel.todayHabits) { habit in
+                        locationHint
+                        ForEach(orderedHabits) { habit in
                             TodayHabitCard(
                                 habit: habit,
+                                nearby: isNearby(habit),
+                                onEditLocation: { editingPlace = habit },
+                                onRemoveLocation: { viewModel.setLocation(nil, for: habit.id) },
                                 onMarkDone: { viewModel.toggleDone(habit) },
                                 onDelete: { habitPendingDelete = habit }
                             )
@@ -45,12 +111,22 @@ struct HomeView: View {
             }
         }
         .background(AppTheme.appBackground)
-        .task { await syncAndReload() }
-        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
-            Task { await syncAndReload() }
+        .onChange(of: shouldFollow, initial: true) { _, enabled in
+            location.followNearby(enabled)
+        }
+        .onDisappear { location.stop() }
+        .sheet(item: $editingPlace) { habit in
+            PlaceSelectionSheet(demoPlaces: viewModel.demo?.places, editing: habit.locationAnchor) { place in
+                viewModel.setLocation(place, for: habit.id)
+            }
+        }
+        .alert("Couldn’t save the place", isPresented: $viewModel.locationSaveFailed) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Reopen the habit menu and try again.")
         }
         .sheet(isPresented: $isProfilePresented) {
-            ProfileView(profile: profile, insights: insights, onOpenSettings: onOpenSettings)
+            ProfileView(avatarEmoji: avatar, insights: insights, onOpenSettings: onOpenSettings)
         }
         .confirmationDialog(
             "Delete this habit?",
@@ -65,13 +141,6 @@ struct HomeView: View {
         } message: { habit in
             Text("\"\(habit.title)\" and its streak history will be removed.")
         }
-    }
-
-    // Pulls from the cloud (throttled to once a minute inside SyncService), then reloads local data.
-    // Reloading on every foreground also resets "done" at midnight.
-    private func syncAndReload() async {
-        await SyncService.shared.refresh()
-        viewModel.loadHabits()
     }
 
     private var streakStatus: String {

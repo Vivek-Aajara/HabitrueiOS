@@ -108,7 +108,8 @@ struct StatsView: View {
                             Spacer()
                             Text("🔥 \(habit.streak)")
                                 .font(.system(size: 14, weight: .bold))
-                                .foregroundStyle(habit.color)
+                                .monospacedDigit()
+                                .foregroundStyle(AppTheme.textPrimary)
                         }
                         .padding(.horizontal, 16)
                         .padding(.vertical, 14)

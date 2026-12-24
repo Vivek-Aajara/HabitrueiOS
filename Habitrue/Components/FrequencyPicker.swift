@@ -1,29 +1,41 @@
 import SwiftUI
 
-// Ex. Approach: HStack of ForEach over a fixed option array — each pill is a
-// Button whose background swaps based on equality with the bound selection,
-// same selected/unselected pattern as the week-day pills on Home.
 struct FrequencyPicker: View {
     @Binding var selection: HabitFrequency
-    let options: [HabitFrequency] = [.daily, .weekly, .timesPerWeek(3)]
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private let options: [HabitFrequency] = [.daily, .weekly, .timesPerWeek(3)]
 
     var body: some View {
-        HStack(spacing: 8) {
+        let layout = typeSize >= .xxLarge
+            ? AnyLayout(VStackLayout(spacing: 6))
+            : AnyLayout(HStackLayout(spacing: 4))
+        layout {
             ForEach(options, id: \.self) { option in
-                let isSelected = selection == option
+                let selected = selection == option
                 Button {
-                    selection = option
+                    withAnimation(reduceMotion ? nil : .easeOut(duration: 0.18)) {
+                        selection = option
+                    }
                 } label: {
-                    Text(option.label)
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(isSelected ? AppTheme.textOnAccent : AppTheme.textSecondary)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 12)
-                        .appGlassControl(cornerRadius: 12, tint: isSelected ? AppTheme.accent : AppTheme.fieldBackground)
+                    Text(option == .timesPerWeek(3) ? "3× / week" : option.label)
+                        .font(.subheadline.weight(selected ? .bold : .medium))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.78)
+                        .foregroundStyle(selected ? AppTheme.onSolid : AppTheme.textPrimary)
+                        .padding(.horizontal, 3)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .background(selected ? AppTheme.accent : Color.clear, in: Capsule())
+                        .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel(option == .timesPerWeek(3) ? "Three times per week" : option.label)
+                .accessibilityAddTraits(selected ? .isSelected : [])
             }
         }
+        .padding(4)
+        .background(AppTheme.fieldBackground, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .accessibilityElement(children: .contain)
     }
 }
 

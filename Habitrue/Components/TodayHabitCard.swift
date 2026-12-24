@@ -2,6 +2,9 @@ import SwiftUI
 
 struct TodayHabitCard: View {
     let habit: Habit
+    var nearby = false
+    var onEditLocation: () -> Void = {}
+    var onRemoveLocation: () -> Void = {}
     var onMarkDone: () -> Void
     var onDelete: () -> Void
 
@@ -33,6 +36,17 @@ struct TodayHabitCard: View {
             .onTapGesture { withAnimation { expanded.toggle() } }
             Menu {
                 Button(expanded ? "Hide details" : "Show details") { expanded.toggle() }
+                Button {
+                    onEditLocation()
+                } label: {
+                    Label(habit.locationAnchor == nil ? "Add location anchor" : "Edit location anchor",
+                          systemImage: "mappin.and.ellipse")
+                }
+                if habit.locationAnchor != nil {
+                    Button(action: onRemoveLocation) {
+                        Label("Remove location anchor", systemImage: "mappin.slash")
+                    }
+                }
                 Button("Delete habit", role: .destructive, action: onDelete)
             } label: {
                 Image(systemName: "ellipsis").foregroundStyle(AppTheme.textSecondary)
@@ -58,14 +72,14 @@ struct TodayHabitCard: View {
 
     private func locationBadge(_ anchor: LocationAnchor) -> some View {
         HStack(spacing: 4) {
-            Image(systemName: "mappin.circle.fill")
-            Text(anchor.name).lineLimit(1)
+            Image(systemName: nearby ? "location.fill" : "mappin.circle.fill")
+            Text(nearby ? "Nearby · \(anchor.name)" : anchor.name).lineLimit(1)
         }
         .font(.system(size: 12, weight: .semibold))
-        .foregroundStyle(AppTheme.textSecondary)
+        .foregroundStyle(nearby ? AppTheme.onSolid : AppTheme.textPrimary)
         .padding(.horizontal, 8)
-        .padding(.vertical, 3)
-        .background(AppTheme.fieldBackground, in: Capsule())
+        .padding(.vertical, 4)
+        .background(nearby ? AppTheme.accent : AppTheme.fieldBackground, in: Capsule())
     }
 }
 
