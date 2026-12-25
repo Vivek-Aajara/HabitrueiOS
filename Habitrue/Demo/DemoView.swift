@@ -76,7 +76,7 @@ struct DemoSettingsView: View {
                     HStack(spacing: 12) {
                         Text(DemoStore.avatar).font(.largeTitle)
                         VStack(alignment: .leading, spacing: 3) {
-                            Text("Mira Shah").font(.headline)
+                            Text("Vivek").font(.headline)
                             Text("Sample profile").font(.subheadline).foregroundStyle(AppTheme.textSecondary)
                         }
                         Spacer()
